@@ -71,3 +71,26 @@ samodzielnie wnosi mniej informacji niż główne cechy.
   image("../outputs/figures/feature_association_heatmap.svg", width: 95%),
   caption: [Zależności między cechami mierzone współczynnikiem Cramera V.],
 )
+
+== Przetwarzanie wstępne
+
+Zbiór nie wymagał usuwania braków danych ani imputacji, ponieważ wszystkie
+obserwacje mają komplet wartości. Nie usunięto też żadnej cechy przed etapem
+modelowania. Cechy mają małą liczbę poziomów, więc ich reprezentacja zależy od
+typu modelu.
+
+Dane podzielono na zbiór treningowy i testowy w proporcji 80/20. Użyto podziału
+stratyfikowanego, aby zachować podobny udział klas w obu częściach danych. Zbiór
+treningowy zawiera 1082 obserwacje, a zbiór testowy 271 obserwacji. W zbiorze
+testowym znalazło się 140 stron phishingowych, 21 podejrzanych i 110 legalnych.
+
+W dalszej analizie stosowane są dwa warianty reprezentacji cech. Pierwszy
+pozostawia oryginalne kody stanów i ma 9 kolumn. Jest używany tam, gdzie taka
+interpretacja jest wystarczająca, na przykład w drzewach lub jako prosty wariant
+dla regresji logistycznej. Drugi wariant używa kodowania one-hot wszystkich
+poziomów cech i ma 25 kolumn. Jest przeznaczony głównie dla metod opartych na
+odległości oraz jako kontrola wpływu arbitralnego kodowania `-1`, `0`, `1`.
+
+Wszystkie transformacje będą wykonywane wewnątrz pipeline'ów uczonych wyłącznie
+na zbiorze treningowym. Ogranicza to ryzyko wycieku informacji ze zbioru
+testowego do procesu dopasowania modeli.
