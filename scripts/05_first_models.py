@@ -35,7 +35,7 @@ def main() -> None:
     cv_rows = cross_validation_rows(models, split)
     test_rows = test_metric_rows(models, split)
     report_rows = classification_report_rows(models, split)
-    best_model_name = test_rows[0]["model"]
+    best_model_name = cv_rows[0]["model"]
     cm_rows = confusion_matrix_rows(best_model_name, models[str(best_model_name)], split)
 
     write_csv(TABLES / "first_model_cv_results.csv", cv_rows)
@@ -46,7 +46,7 @@ def main() -> None:
 
     plot_model_comparison(test_rows)
     plot_confusion_matrix(cm_rows, str(best_model_name))
-    print(f"Best first-stage model by holdout macro F1: {best_model_name}")
+    print(f"Best first-stage model by cross-validation macro F1: {best_model_name}")
 
 
 def plot_model_comparison(rows: list[dict[str, object]]) -> None:
@@ -85,4 +85,3 @@ def plot_confusion_matrix(rows: list[dict[str, object]], model_name: str) -> Non
 
 if __name__ == "__main__":
     main()
-
