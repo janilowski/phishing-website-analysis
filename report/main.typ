@@ -21,7 +21,7 @@ strony, między innymi stan SSL, długość adresu URL, ruch w sieci, wiek domen
 oraz obecność adresu IP w URL.
 
 Analiza wykorzystuje zbiór Website Phishing z repozytorium UCI Machine Learning
-Repository. Zbiór zawiera 1353 obserwacje i nie zawiera braków danych. Wszystkie
+Repository @uci_website_phishing. Zbiór zawiera 1353 obserwacje i nie zawiera braków danych. Wszystkie
 cechy mają prostą postać kodów liczbowych, najczęściej `-1`, `0` i `1`. Wartości
 te odpowiadają stanom opisanym w dokumentacji zbioru, takim jak phishingowy,
 podejrzany i legalny. W projekcie traktuję te zmienne jako cechy dyskretne, a
@@ -93,7 +93,7 @@ odległości oraz jako kontrola wpływu arbitralnego kodowania `-1`, `0`, `1`.
 
 Wszystkie transformacje będą wykonywane wewnątrz pipeline'ów uczonych wyłącznie
 na zbiorze treningowym. Ogranicza to ryzyko wycieku informacji ze zbioru
-testowego do procesu dopasowania modeli.
+testowego do procesu dopasowania modeli @sklearn_pipelines.
 
 == Pierwsze modele klasyfikacyjne
 
@@ -101,7 +101,7 @@ W pierwszym etapie porównano modele bazowe, regresję logistyczną oraz klasycz
 klasyfikatory omawiane na zajęciach. Wszystkie modele oceniono w tym samym
 podziale danych. Do wyboru i porównania użyto dokładności, balanced accuracy oraz
 macro F1. Ostatnia z tych miar jest ważna w tym zbiorze, ponieważ klasa
-podejrzana jest mniej liczna od pozostałych.
+podejrzana jest mniej liczna od pozostałych @sklearn_metrics.
 
 === Modele bazowe
 
@@ -189,7 +189,8 @@ błędy poprzednich etapów.
 
 Najlepszym modelem drzewiastym okazał się las losowy. Na zbiorze testowym
 uzyskał accuracy 0.893, balanced accuracy 0.831 i macro F1 0.848. W walidacji
-krzyżowej miał średnie macro F1 0.841, czyli wynik spójny z wynikiem holdout.
+krzyżowej miał średnie macro F1 0.841, czyli wynik spójny z wynikiem holdout
+@sklearn_cross_validation.
 Pojedyncze drzewo i boosting były słabsze głównie przez gorsze rozpoznawanie
 klasy podejrzanej.
 
@@ -208,6 +209,36 @@ oraz 101 z 110 obserwacji.
   caption: [Macierz pomyłek najlepszego modelu drzewiastego.],
 )
 
+== Sprawdzenie założeń
+
+Założenia modeli sprawdzono przed interpretacją wyników. W tym zbiorze głównym
+problemem nie są braki danych, lecz dyskretny charakter predyktorów, mała klasa
+podejrzana oraz zależności między częścią cech. Dlatego modele o silnych
+założeniach rozkładowych, takie jak LDA i QDA, traktuję głównie jako punkty
+porównania. Modele oparte na kategoriach, odległości one-hot oraz drzewach są
+bardziej zgodne ze strukturą danych.
+
+#table(
+  columns: (1.3fr, 2.2fr, 2.4fr),
+  inset: 5pt,
+  align: horizon,
+  [Model], [Kontrola], [Wniosek],
+  [`baseline`], [Porównanie z rozkładem klas.], [Tylko punkt odniesienia.],
+  [`logistic`], [Porównano kodowanie stanów i one-hot.], [Liniowość jest uproszczeniem; one-hot działa lepiej.],
+  [`LDA`], [Cechy są dyskretne, nie normalne.], [Założenia są słabe.],
+  [`QDA`], [Mała klasa podejrzana i osobne kowariancje.], [Potrzebna regularizacja; ostrożna interpretacja.],
+  [`kNN`], [Użyto one-hot dla sensownej odległości.], [Model zależy od wyboru `k`, ale jest adekwatny.],
+  [`CategoricalNB`], [Sprawdzono zależności między cechami w EDA.], [Niezależność warunkowa jest uproszczeniem.],
+  [`decision_tree`], [Ograniczono głębokość, liście i `ccp_alpha`.], [Czytelny model, ale mniej stabilny.],
+  [`random_forest`], [Losowanie cech i kontrola liści.], [Dobry kompromis wyniku i interpretowalności.],
+  [`boosting`], [Płytkie drzewa i umiarkowane uczenie.], [Wymaga kontroli przeuczenia.],
+)
+
+Pełna tabela kontroli założeń została zapisana w pliku
+`outputs/tables/assumption_checks.csv`. Wnioski z tej tabeli wpływają na wybór
+modelu końcowego: wynik liczbowy nie wystarcza, jeśli metoda słabo pasuje do
+typu danych lub ignoruje małą klasę.
+
 == Porównanie modeli
 
 Końcowe porównanie obejmuje wszystkie modele z wcześniejszych etapów. Wybór
@@ -215,11 +246,35 @@ modelu nie opiera się tylko na accuracy. Główne kryterium stanowi macro F1,
 ponieważ każda klasa ma wtedy podobny wpływ na ocenę. Dodatkowo analizowane są
 balanced accuracy i accuracy.
 
+#table(
+  columns: (2.2fr, 1fr, 1.2fr, 1fr),
+  inset: 5pt,
+  align: horizon,
+  [Model], [Accuracy], [Balanced accuracy], [Macro F1],
+  [`knn_one_hot`], [0.889], [0.826], [0.851],
+  [`random_forest`], [0.893], [0.831], [0.848],
+  [`logistic_one_hot`], [0.871], [0.723], [0.741],
+  [`gradient_boosting`], [0.878], [0.702], [0.715],
+  [`decision_tree`], [0.856], [0.699], [0.715],
+)
+
 Najlepszy wynik holdout macro F1 uzyskał kNN z kodowaniem one-hot: 0.851. Las
-losowy był bardzo blisko: macro F1 0.848. Las losowy miał natomiast wyższą
+losowy był blisko: macro F1 0.848. Las losowy miał natomiast wyższą
 accuracy (0.893 wobec 0.889) i balanced accuracy (0.831 wobec 0.826), a także
 najlepszy średni wynik w walidacji krzyżowej. Różnica między tymi modelami jest
 mała, dlatego oba można uznać za dobre rozwiązania dla tego zbioru.
+
+#table(
+  columns: (2.2fr, 1.1fr, 1.2fr, 1.3fr),
+  inset: 5pt,
+  align: horizon,
+  [Model], [Accuracy CV], [Balanced CV], [Macro F1 CV],
+  [`random_forest`], [0.897], [0.828], [0.841 ± 0.050],
+  [`knn_one_hot`], [0.877], [0.777], [0.804 ± 0.030],
+  [`decision_tree`], [0.854], [0.746], [0.756 ± 0.041],
+  [`gradient_boosting`], [0.867], [0.693], [0.708 ± 0.042],
+  [`qda_state`], [0.836], [0.687], [0.704 ± 0.033],
+)
 
 #figure(
   image("../outputs/figures/model_comparison.svg", width: 100%),
@@ -242,7 +297,7 @@ interpretowalność przez ważność cech.
 Dla najlepszego modelu drzewiastego obliczono dwa typy ważności cech. Pierwszy
 to ważność wbudowana w las losowy, oparta na spadku nieczystości w drzewach.
 Drugi to permutation importance, czyli spadek macro F1 po losowym przemieszaniu
-wartości danej cechy na zbiorze testowym.
+wartości danej cechy na zbiorze testowym @sklearn_permutation_importance.
 
 Obie metody wskazują podobny zestaw istotnych predyktorów. Najważniejsze są
 `SFH`, `SSLfinal_State`, `URL_of_Anchor`, `Request_URL` i `URL_Length`. Cechy
@@ -276,3 +331,44 @@ zależności funkcyjnych.
 Nie użyto SHAP w głównej analizie. Dla tego zbioru liczba cech jest mała, a
 ważność cech, permutation importance, macierze pomyłek i PDP dają wystarczającą
 interpretację bez dokładania kolejnego narzędzia.
+
+== Podsumowanie
+
+Analizowane modele nadają się do klasyfikacji stron w tym zbiorze, ale ich
+przydatność zależy od sposobu kodowania cech i od wybranej miary oceny. Modele
+bazowe pokazują, że sama accuracy może być myląca. Model większościowy ma wynik
+accuracy powyżej 0.5, ale nie rozpoznaje klas podejrzanych i legalnych w
+użyteczny sposób.
+
+Najlepszym modelem według holdout macro F1 jest kNN z kodowaniem one-hot. Ten
+model osiągnął macro F1 0.851, balanced accuracy 0.826 i accuracy 0.889. Jest to
+dobry wynik, ponieważ macro F1 silniej uwzględnia małą klasę podejrzaną niż sama
+accuracy. Las losowy osiągnął podobny wynik: macro F1 0.848, balanced
+accuracy 0.831 i accuracy 0.893. W walidacji krzyżowej las losowy był najlepszy,
+dlatego jest ważną alternatywą dla modelu końcowego.
+
+W praktyce wybrałbym kNN, jeśli najważniejszym kryterium jest wynik holdout
+macro F1. Wybrałbym las losowy, jeśli potrzebna jest stabilniejsza ocena w
+walidacji krzyżowej i prostsza interpretacja ważności cech. Różnica między tymi
+modelami jest mała, więc nie należy jej przedstawiać jako dużej przewagi jednej
+metody.
+
+Najtrudniejsza pozostaje klasa podejrzana. Ma tylko 103 obserwacje w całym
+zbiorze i 21 w zbiorze testowym. Pojedyncze błędy tej klasy mocno wpływają na
+recall i F1. Z tego powodu wnioski dla klasy podejrzanej są mniej stabilne niż
+dla klas phishingowych i legalnych.
+
+Najważniejsze predyktory według modelu lasu losowego to `SFH`,
+`SSLfinal_State`, `URL_of_Anchor`, `Request_URL` i `URL_Length`. Jest to zgodne
+z intuicją: cechy opisujące formularz, SSL i strukturę adresu URL są naturalnie
+związane z rozpoznawaniem stron phishingowych. Słabszy wpływ cech
+`having_IP_Address` i `age_of_domain` oznacza, że same w sobie nie wystarczają
+do dobrej klasyfikacji w tym zbiorze.
+
+Główne ograniczenia analizy wynikają z charakteru danych. Zbiór jest mały,
+cechy są już przetworzone do kilku kodów, a dokumentacja nie daje pełnego
+kontekstu procesu ich tworzenia. Modele mogą więc dobrze działać na tym zbiorze,
+ale nie oznacza to automatycznie dobrej skuteczności dla nowych, współczesnych
+stron internetowych bez dodatkowej walidacji.
+
+#bibliography("refs.bib")
