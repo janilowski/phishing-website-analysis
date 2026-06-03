@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
 
 from phishing_project.data import ALLOWED_VALUES, CLASS_LABELS, FEATURE_COLUMNS, TARGET_COLUMN, load_dataset
 
@@ -62,6 +62,21 @@ def one_hot_preprocessor() -> ColumnTransformer:
     )
 
 
+def categorical_code_preprocessor() -> ColumnTransformer:
+    """Encode each discrete feature as contiguous codes for categorical models."""
+
+    categories = [sorted(ALLOWED_VALUES[column]) for column in FEATURE_COLUMNS]
+    return ColumnTransformer(
+        [
+            (
+                "categorical_codes",
+                OrdinalEncoder(categories=categories, dtype=int),
+                FEATURE_COLUMNS,
+            )
+        ]
+    )
+
+
 def split_class_counts(split: DataSplit) -> list[dict[str, str | int]]:
     rows: list[dict[str, str | int]] = []
     for subset, y in [("train", split.y_train), ("test", split.y_test)]:
@@ -91,4 +106,3 @@ def preprocessing_summary(df: pd.DataFrame, split: DataSplit) -> list[dict[str, 
         {"metric": "features_one_hot_encoding", "value": one_hot_shape[1]},
         {"metric": "missing_values", "value": int(df.isna().sum().sum())},
     ]
-

@@ -10,11 +10,11 @@ from sklearn.model_selection import GridSearchCV, StratifiedKFold
 from sklearn.naive_bayes import CategoricalNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer
 from sklearn.tree import DecisionTreeClassifier
 
 from phishing_project.preprocessing import (
     RANDOM_STATE,
+    categorical_code_preprocessor,
     one_hot_preprocessor,
     state_preprocessor,
 )
@@ -59,8 +59,7 @@ def first_stage_models() -> dict[str, object]:
         ),
         "categorical_nb": Pipeline(
             [
-                ("preprocess", state_preprocessor()),
-                ("shift", FunctionTransformer(lambda x: x + 1)),
+                ("preprocess", categorical_code_preprocessor()),
                 ("model", CategoricalNB(alpha=1.0)),
             ]
         ),
