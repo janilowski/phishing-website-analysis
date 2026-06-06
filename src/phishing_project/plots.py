@@ -50,8 +50,7 @@ def plot_confusion_matrix(
     """Plot a confusion matrix exported by the evaluation module."""
 
     counts = {
-        (str(row["true_class"]), str(row["predicted_class"])): int(row["count"])
-        for row in rows
+        (str(row["true_class"]), str(row["predicted_class"])): int(row["count"]) for row in rows
     }
     matrix = np.array(
         [

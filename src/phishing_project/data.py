@@ -73,8 +73,7 @@ def load_dataset(path: str | Path = "PhishingData.arff") -> Dataset:
     columns = [_normalize_column_name(column) for column in raw_columns]
 
     rows = [
-        dict(zip(columns, (int(value) for value in raw_row), strict=True))
-        for raw_row in raw_data
+        dict(zip(columns, (int(value) for value in raw_row), strict=True)) for raw_row in raw_data
     ]
     dataset = Dataset(rows=rows, raw_columns=raw_columns, columns=columns)
     validate_dataset(dataset)
@@ -102,19 +101,13 @@ def validate_dataset(dataset: Dataset) -> None:
         for column in expected_columns:
             value = row[column]
             if value not in ALLOWED_VALUES[column]:
-                raise ValueError(
-                    f"Invalid value {value!r} in row {row_index}, column {column!r}."
-                )
+                raise ValueError(f"Invalid value {value!r} in row {row_index}, column {column!r}.")
 
 
 def dataset_summary(dataset: Dataset) -> list[dict[str, str | int]]:
     """Return compact summary rows suitable for CSV export."""
 
-    missing_values = sum(
-        value is None
-        for row in dataset.rows
-        for value in row.values()
-    )
+    missing_values = sum(value is None for row in dataset.rows for value in row.values())
     return [
         {"metric": "observations", "value": len(dataset.rows)},
         {"metric": "features", "value": len(FEATURE_COLUMNS)},

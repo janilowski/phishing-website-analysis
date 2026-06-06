@@ -19,6 +19,9 @@ dependencies = [
 [project.optional-dependencies]
 report = ["typst"]
 
+[dependency-groups]
+dev = ["ruff"]
+
 [tool.ruff]
 line-length = 100
 

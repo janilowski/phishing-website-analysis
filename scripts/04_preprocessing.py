@@ -20,7 +20,9 @@ def main() -> None:
     df = load_dataframe(PROJECT_ROOT / "PhishingData.arff")
     split = make_split(df)
 
-    write_csv(PROJECT_ROOT / "outputs/tables/preprocessing_summary.csv", preprocessing_summary(df, split))
+    write_csv(
+        PROJECT_ROOT / "outputs/tables/preprocessing_summary.csv", preprocessing_summary(df, split)
+    )
     write_csv(PROJECT_ROOT / "outputs/tables/split_class_counts.csv", split_class_counts(split))
 
     print("Wrote outputs/tables/preprocessing_summary.csv")

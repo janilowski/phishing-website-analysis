@@ -33,7 +33,9 @@ def load_dataframe(path: str | Path = "PhishingData.arff") -> pd.DataFrame:
     return pd.DataFrame(load_dataset(path).rows)
 
 
-def make_split(df: pd.DataFrame, test_size: float = TEST_SIZE, random_state: int = RANDOM_STATE) -> DataSplit:
+def make_split(
+    df: pd.DataFrame, test_size: float = TEST_SIZE, random_state: int = RANDOM_STATE
+) -> DataSplit:
     X = df[FEATURE_COLUMNS]
     y = df[TARGET_COLUMN]
     X_train, X_test, y_train, y_test = train_test_split(
