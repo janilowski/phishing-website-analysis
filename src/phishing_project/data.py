@@ -64,14 +64,6 @@ class Dataset:
     raw_columns: list[str]
     columns: list[str]
 
-    @property
-    def feature_columns(self) -> list[str]:
-        return FEATURE_COLUMNS.copy()
-
-    @property
-    def target_column(self) -> str:
-        return TARGET_COLUMN
-
 
 def load_dataset(path: str | Path = "PhishingData.arff") -> Dataset:
     """Load the local ARFF file and validate the expected project schema."""

@@ -8,19 +8,16 @@ version = "0.1.0"
 description = "Statistics course project for the UCI Website Phishing dataset"
 requires-python = ">=3.11"
 dependencies = [
-    "joblib",
     "matplotlib",
     "numpy",
     "pandas",
     "scikit-learn",
     "scipy",
     "seaborn",
-    "statsmodels",
 ]
 
 [project.optional-dependencies]
 report = ["typst"]
-interpretability = ["shap"]
 
 [tool.ruff]
 line-length = 100

@@ -24,7 +24,6 @@ def main() -> None:
 
     dataset = load_dataset(PROJECT_ROOT / "PhishingData.arff")
     df = pd.DataFrame(dataset.rows)
-    df["class_name"] = df[TARGET_COLUMN].map(CLASS_NAMES_PL)
 
     plot_class_balance(df)
     plot_feature_distributions(df)

@@ -26,7 +26,7 @@ def main() -> None:
         feature_value_counts(dataset),
     )
 
-    print(f"Loaded {len(dataset.rows)} rows and {len(dataset.feature_columns)} features.")
+    print(f"Loaded {len(dataset.rows)} rows and {len(dataset.columns) - 1} features.")
     print("Wrote outputs/tables/dataset_summary.csv")
     print("Wrote outputs/tables/class_counts.csv")
     print("Wrote outputs/tables/feature_value_counts.csv")

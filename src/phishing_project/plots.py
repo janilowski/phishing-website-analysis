@@ -11,7 +11,6 @@ import pandas as pd
 import seaborn as sns
 from sklearn.metrics import ConfusionMatrixDisplay
 
-HOLDOUT_METRICS = ("accuracy", "balanced_accuracy", "macro_f1")
 CV_METRICS = ("accuracy_mean", "balanced_accuracy_mean", "macro_f1_mean")
 CLASS_ORDER = ["phishing", "suspicious", "legitimate"]
 
@@ -22,7 +21,7 @@ def plot_model_comparison(
     title: str,
     figsize: tuple[float, float],
     label_rotation: float,
-    metrics: Sequence[str] = HOLDOUT_METRICS,
+    metrics: Sequence[str],
 ) -> None:
     """Plot selected metrics for a collection of models."""
 
