@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "phishing-statistics-project"
 version = "0.1.0"
@@ -21,3 +25,5 @@ interpretability = ["shap"]
 [tool.ruff]
 line-length = 100
 
+[tool.setuptools.packages.find]
+where = ["src"]

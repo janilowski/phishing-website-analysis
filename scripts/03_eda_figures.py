@@ -3,19 +3,16 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
+
+from phishing_project.data import CLASS_LABELS, FEATURE_COLUMNS, TARGET_COLUMN, load_dataset
+from phishing_project.eda import feature_association_matrix
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
-
-import matplotlib.pyplot as plt  # noqa: E402
-import pandas as pd  # noqa: E402
-import seaborn as sns  # noqa: E402
-
-from phishing_project.data import CLASS_LABELS, FEATURE_COLUMNS, TARGET_COLUMN, load_dataset  # noqa: E402
-from phishing_project.eda import feature_association_matrix  # noqa: E402
-
 FIGURES = PROJECT_ROOT / "outputs/figures"
 CLASS_NAMES_PL = {-1: "phishing", 0: "podejrzane", 1: "legalne"}
 PALETTE = {-1: "#c44536", 0: "#e0a526", 1: "#31708e"}

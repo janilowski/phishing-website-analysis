@@ -4,3 +4,4 @@ AGENTS.md
 PLAN.md
 regulamin.md
 __pycache__/
+*.egg-info/

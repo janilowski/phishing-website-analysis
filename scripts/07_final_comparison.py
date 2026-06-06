@@ -3,21 +3,18 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
+from phishing_project.data import write_csv
+from phishing_project.evaluation import confusion_matrix_rows
+from phishing_project.modeling import first_stage_models, tree_models
+from phishing_project.preprocessing import load_dataframe, make_split
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
-
-from phishing_project.data import write_csv  # noqa: E402
-from phishing_project.evaluation import confusion_matrix_rows  # noqa: E402
-from phishing_project.modeling import first_stage_models, tree_models  # noqa: E402
-from phishing_project.preprocessing import load_dataframe, make_split  # noqa: E402
-
 TABLES = PROJECT_ROOT / "outputs/tables"
 FIGURES = PROJECT_ROOT / "outputs/figures"
 

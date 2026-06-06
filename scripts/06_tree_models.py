@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -12,19 +11,17 @@ import seaborn as sns
 from sklearn.base import clone
 from sklearn.inspection import PartialDependenceDisplay, permutation_importance
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
-
-from phishing_project.data import FEATURE_COLUMNS, write_csv  # noqa: E402
-from phishing_project.evaluation import (  # noqa: E402
+from phishing_project.data import FEATURE_COLUMNS, write_csv
+from phishing_project.evaluation import (
     classification_report_rows,
     confusion_matrix_rows,
     cross_validation_rows,
     test_metric_rows,
 )
-from phishing_project.modeling import tree_models  # noqa: E402
-from phishing_project.preprocessing import RANDOM_STATE, load_dataframe, make_split  # noqa: E402
+from phishing_project.modeling import tree_models
+from phishing_project.preprocessing import RANDOM_STATE, load_dataframe, make_split
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TABLES = PROJECT_ROOT / "outputs/tables"
 FIGURES = PROJECT_ROOT / "outputs/figures"
 

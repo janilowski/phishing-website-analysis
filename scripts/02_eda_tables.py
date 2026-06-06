@@ -3,18 +3,16 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
-
-from phishing_project.data import load_dataset, write_csv  # noqa: E402
-from phishing_project.eda import (  # noqa: E402
+from phishing_project.data import load_dataset, write_csv
+from phishing_project.eda import (
     feature_association_matrix,
     feature_class_counts,
     feature_target_association,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
@@ -40,4 +38,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
