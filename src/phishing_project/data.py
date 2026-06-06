@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
+from scipy.io import arff
+
 RAW_FEATURE_COLUMNS = [
     "SFH",
     "popUpWidnow",
@@ -74,11 +76,14 @@ class Dataset:
 def load_dataset(path: str | Path = "PhishingData.arff") -> Dataset:
     """Load the local ARFF file and validate the expected project schema."""
 
-    path = Path(path)
-    raw_columns, raw_rows = _parse_arff(path)
+    raw_data, metadata = arff.loadarff(Path(path))
+    raw_columns = metadata.names()
     columns = [_normalize_column_name(column) for column in raw_columns]
 
-    rows = [dict(zip(columns, row, strict=True)) for row in raw_rows]
+    rows = [
+        dict(zip(columns, (int(value) for value in raw_row), strict=True))
+        for raw_row in raw_data
+    ]
     dataset = Dataset(rows=rows, raw_columns=raw_columns, columns=columns)
     validate_dataset(dataset)
     return dataset
@@ -161,33 +166,7 @@ def write_csv(path: str | Path, rows: Iterable[dict[str, object]]) -> None:
         writer.writerows(rows)
 
 
-def _parse_arff(path: Path) -> tuple[list[str], list[list[int]]]:
-    columns: list[str] = []
-    rows: list[list[int]] = []
-    in_data = False
-
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("%"):
-            continue
-
-        lower_line = line.lower()
-        if lower_line.startswith("@attribute"):
-            parts = line.split(maxsplit=2)
-            if len(parts) < 3:
-                raise ValueError(f"Invalid ARFF attribute line: {line!r}.")
-            columns.append(parts[1].strip("'\""))
-        elif lower_line.startswith("@data"):
-            in_data = True
-        elif in_data:
-            values = next(csv.reader([line]))
-            rows.append([int(value) for value in values])
-
-    return columns, rows
-
-
 def _normalize_column_name(column: str) -> str:
     if column == "popUpWidnow":
         return "popUpWindow"
     return column
-
