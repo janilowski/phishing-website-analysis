@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
-import pandas as pd
 from sklearn.base import clone
 from sklearn.metrics import (
     accuracy_score,
@@ -25,6 +25,14 @@ SCORING = {
 }
 
 
+@dataclass(frozen=True)
+class HoldoutEvaluation:
+    fitted_model: object
+    metric_rows: list[dict[str, object]]
+    classification_rows: list[dict[str, object]]
+    confusion_rows: list[dict[str, object]]
+
+
 def cross_validation_rows(models: Mapping[str, object], split) -> list[dict[str, object]]:
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     rows: list[dict[str, object]] = []
@@ -36,62 +44,59 @@ def cross_validation_rows(models: Mapping[str, object], split) -> list[dict[str,
             row[f"{metric}_mean"] = round(float(values.mean()), 6)
             row[f"{metric}_std"] = round(float(values.std()), 6)
         rows.append(row)
-    return sorted(rows, key=lambda row: float(row["macro_f1_mean"]), reverse=True)
+    return sorted(
+        rows,
+        key=lambda row: (
+            float(row["macro_f1_mean"]),
+            float(row["balanced_accuracy_mean"]),
+            float(row["accuracy_mean"]),
+        ),
+        reverse=True,
+    )
 
 
-def test_metric_rows(models: Mapping[str, object], split) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
-    for name, estimator in models.items():
-        fitted = clone(estimator).fit(split.X_train, split.y_train)
-        prediction = fitted.predict(split.X_test)
-        rows.append(
-            {
-                "model": name,
-                "accuracy": round(accuracy_score(split.y_test, prediction), 6),
-                "balanced_accuracy": round(balanced_accuracy_score(split.y_test, prediction), 6),
-                "macro_f1": round(f1_score(split.y_test, prediction, average="macro"), 6),
-            }
-        )
-    return sorted(rows, key=lambda row: float(row["macro_f1"]), reverse=True)
+def evaluate_holdout(model_name: str, estimator, split) -> HoldoutEvaluation:
+    """Fit the selected model once and evaluate it on the untouched holdout."""
 
-
-def classification_report_rows(models: Mapping[str, object], split) -> list[dict[str, object]]:
-    rows: list[dict[str, object]] = []
-    for name, estimator in models.items():
-        fitted = clone(estimator).fit(split.X_train, split.y_train)
-        prediction = fitted.predict(split.X_test)
-        report = classification_report(
-            split.y_test,
-            prediction,
-            labels=sorted(CLASS_LABELS),
-            target_names=[CLASS_LABELS[value] for value in sorted(CLASS_LABELS)],
-            output_dict=True,
-            zero_division=0,
-        )
-        for label, metrics in report.items():
-            if isinstance(metrics, dict):
-                rows.append(
-                    {
-                        "model": name,
-                        "class": label,
-                        "precision": round(float(metrics["precision"]), 6),
-                        "recall": round(float(metrics["recall"]), 6),
-                        "f1_score": round(float(metrics["f1-score"]), 6),
-                        "support": int(metrics["support"]),
-                    }
-                )
-    return rows
-
-
-def confusion_matrix_rows(model_name: str, estimator, split) -> list[dict[str, object]]:
     fitted = clone(estimator).fit(split.X_train, split.y_train)
     prediction = fitted.predict(split.X_test)
+
+    metric_rows = [
+        {
+            "model": model_name,
+            "accuracy": round(accuracy_score(split.y_test, prediction), 6),
+            "balanced_accuracy": round(balanced_accuracy_score(split.y_test, prediction), 6),
+            "macro_f1": round(f1_score(split.y_test, prediction, average="macro"), 6),
+        }
+    ]
+
+    report = classification_report(
+        split.y_test,
+        prediction,
+        labels=sorted(CLASS_LABELS),
+        target_names=[CLASS_LABELS[value] for value in sorted(CLASS_LABELS)],
+        output_dict=True,
+        zero_division=0,
+    )
+    classification_rows = [
+        {
+            "model": model_name,
+            "class": label,
+            "precision": round(float(metrics["precision"]), 6),
+            "recall": round(float(metrics["recall"]), 6),
+            "f1_score": round(float(metrics["f1-score"]), 6),
+            "support": int(metrics["support"]),
+        }
+        for label, metrics in report.items()
+        if isinstance(metrics, dict)
+    ]
+
     labels = sorted(CLASS_LABELS)
     matrix = confusion_matrix(split.y_test, prediction, labels=labels)
-    rows: list[dict[str, object]] = []
+    confusion_rows: list[dict[str, object]] = []
     for i, true_label in enumerate(labels):
         for j, predicted_label in enumerate(labels):
-            rows.append(
+            confusion_rows.append(
                 {
                     "model": model_name,
                     "true_class": CLASS_LABELS[true_label],
@@ -99,5 +104,10 @@ def confusion_matrix_rows(model_name: str, estimator, split) -> list[dict[str, o
                     "count": int(matrix[i, j]),
                 }
             )
-    return rows
 
+    return HoldoutEvaluation(
+        fitted_model=fitted,
+        metric_rows=metric_rows,
+        classification_rows=classification_rows,
+        confusion_rows=confusion_rows,
+    )

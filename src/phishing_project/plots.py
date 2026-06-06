@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -11,7 +11,8 @@ import pandas as pd
 import seaborn as sns
 from sklearn.metrics import ConfusionMatrixDisplay
 
-METRICS = ["accuracy", "balanced_accuracy", "macro_f1"]
+HOLDOUT_METRICS = ("accuracy", "balanced_accuracy", "macro_f1")
+CV_METRICS = ("accuracy_mean", "balanced_accuracy_mean", "macro_f1_mean")
 CLASS_ORDER = ["phishing", "suspicious", "legitimate"]
 
 
@@ -21,15 +22,17 @@ def plot_model_comparison(
     title: str,
     figsize: tuple[float, float],
     label_rotation: float,
+    metrics: Sequence[str] = HOLDOUT_METRICS,
 ) -> None:
-    """Plot holdout metrics for a collection of models."""
+    """Plot selected metrics for a collection of models."""
 
     data = pd.DataFrame(rows).melt(
         id_vars="model",
-        value_vars=METRICS,
+        value_vars=metrics,
         var_name="metric",
         value_name="value",
     )
+    data["metric"] = data["metric"].str.removesuffix("_mean")
     plt.figure(figsize=figsize)
     sns.barplot(data=data, x="model", y="value", hue="metric")
     plt.xticks(rotation=label_rotation, ha="right")

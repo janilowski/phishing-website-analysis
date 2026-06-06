@@ -25,7 +25,7 @@
     inset: 5pt,
     align: horizon,
     [Model], [Accuracy], [Balanced accuracy], [Macro F1],
-    ..rows.slice(0, limit).map(row => (
+    ..rows.slice(0, calc.min(limit, rows.len())).map(row => (
       raw(row.model),
       fixed-three(row.accuracy),
       fixed-three(row.balanced_accuracy),
@@ -41,11 +41,33 @@
     inset: 5pt,
     align: horizon,
     [Model], [Accuracy CV], [Balanced CV], [Macro F1 CV],
-    ..rows.slice(0, limit).map(row => (
+    ..rows.slice(0, calc.min(limit, rows.len())).map(row => (
       raw(row.model),
       fixed-three(row.accuracy_mean),
       fixed-three(row.balanced_accuracy_mean),
       fixed-three(row.macro_f1_mean) + " ± " + fixed-three(row.macro_f1_std),
+    )).flatten(),
+  )
+}
+
+#let class-results-table(path) = {
+  let rows = csv(path, row-type: dictionary)
+  let classes = rows.filter(row =>
+    row.class == "phishing" or
+    row.class == "suspicious" or
+    row.class == "legitimate"
+  )
+  table(
+    columns: (1.5fr, 1fr, 1fr, 1fr, 0.8fr),
+    inset: 5pt,
+    align: horizon,
+    [Klasa], [Precision], [Recall], [F1], [Liczność],
+    ..classes.map(row => (
+      row.class,
+      fixed-three(row.precision),
+      fixed-three(row.recall),
+      fixed-three(row.f1_score),
+      row.support,
     )).flatten(),
   )
 }
@@ -168,25 +190,25 @@ Nie usunąłem żadnej cechy przed modelowaniem. Cechy mają małą liczbę pozi
 
 Dane podzieliłem na zbiór treningowy i testowy w proporcji 80/20. Użyłem podziału stratyfikowanego, aby zachować podobny udział klas w obu częściach danych. Zbiór treningowy zawiera 1082 obserwacje, a zbiór testowy 271 obserwacji. W zbiorze testowym znalazło się 140 stron phishingowych, 21 podejrzanych i 110 legalnych.
 
-W dalszej analizie stosuję są dwa warianty reprezentacji cech. Pierwszy pozostawia oryginalne kody stanów i ma 9 kolumn. Używam go tam, gdzie taka interpretacja jest wystarczająca, na przykład w drzewach lub jako prosty wariant dla regresji logistycznej. Drugi wariant używa kodowania one-hot wszystkich poziomów cech i ma 25 kolumn. Jest przeznaczony głównie dla metod opartych na odległości oraz jako kontrola wpływu arbitralnego kodowania `-1`, `0`, `1`.
+W dalszej analizie stosuję dwa warianty reprezentacji cech. Pierwszy pozostawia oryginalne kody stanów i ma 9 kolumn. Używam go tam, gdzie taka interpretacja jest wystarczająca, na przykład w drzewach lub jako prosty wariant dla regresji logistycznej. Drugi wariant używa kodowania one-hot wszystkich poziomów cech i ma 25 kolumn. Jest przeznaczony głównie dla metod opartych na odległości oraz jako kontrola wpływu arbitralnego kodowania `-1`, `0`, `1`.
 
-Wszystkie transformacje wykonam wewnątrz pipeline'ów uczonych wyłącznie na zbiorze treningowym. Ogranicza to ryzyko wycieku informacji ze zbioru testowego do procesu dopasowania modeli @sklearn_pipelines.
+Wszystkie transformacje wykonuję wewnątrz pipeline'ów uczonych wyłącznie na zbiorze treningowym. Ogranicza to ryzyko wycieku informacji ze zbioru testowego do procesu dopasowania modeli @sklearn_pipelines. Zbiór testowy pozostawiam poza porównaniem i wyborem modeli; wykorzystuję go dopiero do jednorazowej oceny modelu wskazanego przez walidację krzyżową.
 
 == Pierwsze modele klasyfikacyjne
 
-W pierwszym etapie porównałem modele bazowe, regresję logistyczną oraz klasyczne klasyfikatory omawiane na zajęciach. Wszystkie modele oceniłem w tym samym podziale danych. Do wyboru i porównania użyłem dokładności, balanced accuracy oraz macro F1. Ostatnia z tych miar jest ważna w tym zbiorze, ponieważ klasa podejrzana jest mniej liczna od pozostałych @sklearn_metrics.
+W pierwszym etapie porównałem modele bazowe, regresję logistyczną oraz klasyczne klasyfikatory omawiane na zajęciach. Porównanie przeprowadziłem za pomocą pięciokrotnej stratyfikowanej walidacji krzyżowej wyłącznie na zbiorze treningowym. Analizuję accuracy, balanced accuracy oraz macro F1. Ostatnia z tych miar jest głównym kryterium wyboru, ponieważ klasa podejrzana jest mniej liczna od pozostałych @sklearn_metrics.
 
 === Modele bazowe
 
 Modele bazowe nie wykorzystują rzeczywistej zależności między cechami i klasą. Pierwszy z nich zawsze przewiduje najczęstszą klasę, czyli phishing. Drugi losuje klasy zgodnie z ich rozkładem w zbiorze treningowym. Ich rola jest kontrolna: pokazują, jaki wynik można uzyskać bez właściwego modelowania.
 
-Model większościowy osiągnął dokładność 0.517, ale macro F1 tylko 0.227. Wynik ten pokazuje, że sama dokładność jest myląca: model poprawnie rozpoznaje tylko klasę phishingową i całkowicie pomija klasy podejrzane oraz legalne. Losowy model stratyfikowany osiągnął macro F1 równe 0.329.
+Model większościowy osiągnął w walidacji średnią accuracy 0.519, ale macro F1 tylko 0.228. Wynik ten pokazuje, że sama dokładność jest myląca: model poprawnie rozpoznaje tylko klasę phishingową i całkowicie pomija klasy podejrzane oraz legalne. Losowy model stratyfikowany osiągnął średnie macro F1 równe 0.329.
 
 === Regresja logistyczna
 
 Regresja logistyczna modeluje prawdopodobieństwa klas przez liniową kombinację cech. W analizie użyto dwóch wariantów. Pierwszy pozostawia oryginalne kody cech. Drugi używa kodowania one-hot oraz dobiera siłę regularizacji na podstawie walidacji krzyżowej.
 
-Założenie liniowego wpływu cech na logarytm szans jest uproszczeniem. Dlatego wariant one-hot jest istotny: nie wymusza, aby odległość między `-1` i `0` była taka sama jak między `0` i `1`. W wynikach testowych regresja logistyczna z one-hot uzyskała macro F1 równe 0.741, wyraźnie więcej niż wariant z kodami stanów, dla którego macro F1 wyniosło 0.584. Największa różnica dotyczy klasy podejrzanej: wariant z kodami stanów jej nie rozpoznał, a wariant one-hot osiągnął recall 0.333.
+Założenie liniowego wpływu cech na logarytm szans jest uproszczeniem. Dlatego wariant one-hot jest istotny: nie wymusza, aby odległość między `-1` i `0` była taka sama jak między `0` i `1`. W walidacji krzyżowej regresja logistyczna z one-hot uzyskała średnie macro F1 równe 0.683, więcej niż wariant z kodami stanów, dla którego wynik wyniósł 0.622. Potwierdza to, że sposób reprezentacji kilkuwartościowych cech ma znaczenie.
 
 === LDA, QDA, kNN i naiwny Bayes
 
@@ -196,21 +218,14 @@ kNN klasyfikuje obserwację na podstawie najbliższych przykładów ze zbioru tr
 
 Naiwny klasyfikator Bayesa jest naturalny dla cech dyskretnych, ale zakłada warunkową niezależność cech przy znanej klasie. EDA pokazała zależności między częścią cech, więc to założenie jest uproszczone.
 
-Najlepszy wynik w tej grupie uzyskał kNN z kodowaniem one-hot. Na zbiorze testowym osiągnął dokładność 0.889, balanced accuracy 0.826 i macro F1 0.851. W walidacji krzyżowej na zbiorze treningowym ten sam model miał średnie macro F1 0.804. Wyniki holdout są więc dobre, ale wymagają potwierdzenia w dalszym porównaniu z modelami drzewiastymi.
+Najlepszy wynik w tej grupie uzyskał kNN z kodowaniem one-hot. W walidacji krzyżowej na zbiorze treningowym osiągnął średnią accuracy 0.877, balanced accuracy 0.777 i macro F1 0.804. Jest to wyraźnie lepszy wynik niż dla pozostałych modeli tej grupy, dlatego kNN przechodzi do końcowego porównania jako najmocniejszy model klasyczny.
 
 #figure(
   image("./outputs/figures/first_model_comparison.svg", width: 100%),
-  caption: [Porównanie pierwszych modeli na zbiorze testowym.],
+  caption: [Porównanie pierwszych modeli w walidacji krzyżowej na zbiorze treningowym.],
 )
 
-Macierz pomyłek dla najlepszego modelu z tego etapu pokazuje, że kNN dobrze rozpoznaje klasy phishingowe i legalne. Klasa podejrzana jest trudniejsza, ale model rozpoznał 14 z 21 przykładów tej klasy. Sześć stron podejrzanych zostało uznanych za phishingowe.
-
-#figure(
-  image("./outputs/figures/first_best_confusion_matrix.svg", width: 70%),
-  caption: [Macierz pomyłek modelu kNN z kodowaniem one-hot.],
-)
-
-Na tym etapie wniosek jest następujący: sposób reprezentacji cech ma duże znaczenie. Modele korzystające bezpośrednio z kodów stanów często słabiej radzą sobie z klasą podejrzaną. Kodowanie one-hot poprawia wyniki regresji logistycznej i pozwala sensownie zastosować kNN.
+Na tym etapie wniosek jest następujący: sposób reprezentacji cech ma duże znaczenie. Niższe macro F1 i balanced accuracy modeli korzystających bezpośrednio z kodów stanów wskazują na mniej równomierną jakość między klasami. Kodowanie one-hot poprawia wyniki regresji logistycznej i pozwala sensownie zastosować kNN.
 
 == Modele drzewiaste
 
@@ -218,19 +233,14 @@ W kolejnym etapie zastosowano trzy modele drzewiaste: pojedyncze drzewo decyzyjn
 
 Pojedyncze drzewo ograniczono przez maksymalną głębokość, minimalną liczność liścia oraz parametr `ccp_alpha`. Taki model jest czytelny, ale jego wynik może zależeć od pojedynczych podziałów. Las losowy zmniejsza tę niestabilność przez łączenie wielu drzew. Boosting buduje sekwencję płytkich drzew, które poprawiają błędy poprzednich etapów.
 
-Najlepszym modelem drzewiastym okazał się las losowy. Na zbiorze testowym uzyskał accuracy 0.893, balanced accuracy 0.831 i macro F1 0.848. W walidacji krzyżowej miał średnie macro F1 0.841, czyli wynik spójny z wynikiem holdout @sklearn_cross_validation. Pojedyncze drzewo i boosting były słabsze głównie przez gorsze rozpoznawanie klasy podejrzanej.
+Najlepszym modelem drzewiastym w walidacji krzyżowej okazał się las losowy. Uzyskał średnią accuracy 0.897, balanced accuracy 0.828 i macro F1 0.841. Odchylenie standardowe macro F1 wyniosło 0.050, co wskazuje na pewną zmienność między foldami wynikającą między innymi z małej klasy podejrzanej. Pojedyncze drzewo osiągnęło średnie macro F1 0.756, a boosting 0.708 @sklearn_cross_validation.
 
 #figure(
   image("./outputs/figures/tree_model_comparison.svg", width: 90%),
-  caption: [Porównanie modeli drzewiastych na zbiorze testowym.],
+  caption: [Porównanie modeli drzewiastych w walidacji krzyżowej na zbiorze treningowym.],
 )
 
-Macierz pomyłek lasu losowego pokazuje, że model rozpoznał 14 z 21 stron podejrzanych. Błędy tej klasy rozkładają się między phishing i strony legalne. Model dobrze rozpoznaje też klasy phishingowe i legalne, odpowiednio 127 z 140 oraz 101 z 110 obserwacji.
-
-#figure(
-  image("./outputs/figures/tree_best_confusion_matrix.svg", width: 70%),
-  caption: [Macierz pomyłek najlepszego modelu drzewiastego.],
-)
+Las losowy przewyższa kNN w średnim macro F1, balanced accuracy i accuracy obliczonych na tych samych foldach treningowych. Jest więc kandydatem do wyboru końcowego bez potrzeby sprawdzania wyników zbioru testowego.
 
 == Sprawdzenie założeń
 
@@ -249,36 +259,42 @@ Założenia modeli sprawdziłem przed interpretacją wyników. W tym zbiorze gł
   [`CategoricalNB`], [Warunkowa niezależność cech przy znanej klasie.], [Zależności między predyktorami oceniono współczynnikiem Cramera V.], [Założenie jest uproszczone, mimo właściwego typu danych.],
   [`decision_tree`], [Ryzyko dużej wariancji i dopasowania do szumu.], [Ograniczenie głębokości i liczności liści oraz przycinanie `ccp_alpha`.], [Model jest czytelny, ale mniej stabilny od zespołów drzew.],
   [`random_forest`], [Ryzyko przeuczenia i niestabilnej ważności cech.], [Losowanie cech, kontrola liści i porównanie wyników między foldami.], [Model dobrze pasuje do danych i ma stabilne wyniki walidacyjne.],
-  [`boosting`], [Ryzyko przeuczenia kolejnych drzew do błędów treningowych.], [Płytkie drzewa, małe tempo uczenia i walidacja krzyżowa.], [Model jest dopuszczalny, ale słabiej rozpoznaje klasę podejrzaną.],
+  [`boosting`], [Ryzyko przeuczenia kolejnych drzew do błędów treningowych.], [Płytkie drzewa, małe tempo uczenia i walidacja krzyżowa.], [Model jest dopuszczalny, ale uzyskuje niższe macro F1 niż las losowy.],
 )
 
 Najpoważniejsze naruszenia dotyczą LDA i QDA, ponieważ rozkłady kilkuwartościowych cech nie mogą być dobrze opisane rozkładem normalnym. Założenie niezależności w naiwnym Bayesie także nie jest spełnione, co pokazują zależności widoczne w EDA. kNN z kodowaniem one-hot i modele drzewiaste są lepiej dopasowane do struktury predyktorów, ale nadal wymagają kontroli hiperparametrów i stabilności. Wybór modelu końcowego opieram zatem jednocześnie na macro F1, balanced accuracy, walidacji krzyżowej i zgodności metody z charakterem danych.
 
 == Porównanie modeli
 
-Końcowe porównanie obejmuje wszystkie modele z wcześniejszych etapów. Wybór modelu nie opiera się tylko na accuracy. Główne kryterium stanowi macro F1, ponieważ każda klasa ma wtedy podobny wpływ na ocenę. Dodatkowo analizowane są balanced accuracy i accuracy.
-
-#holdout-results-table("./outputs/tables/model_test_results.csv")
-
-Najlepszy wynik holdout macro F1 uzyskał kNN z kodowaniem one-hot: 0.851. Las losowy był blisko: macro F1 0.848. Las losowy miał natomiast wyższą accuracy (0.893 wobec 0.889) i balanced accuracy (0.831 wobec 0.826), a także najlepszy średni wynik w walidacji krzyżowej. Różnica między tymi modelami jest mała, dlatego oba można uznać za dobre rozwiązania dla tego zbioru.
+Końcowe porównanie obejmuje wszystkie modele z wcześniejszych etapów. Całą selekcję przeprowadzam na zbiorze treningowym. Główne kryterium stanowi średnie macro F1 z walidacji krzyżowej, ponieważ każda klasa ma wtedy podobny wpływ na ocenę. Jako kryteria dodatkowe wykorzystuję balanced accuracy i accuracy, a odchylenie standardowe informuje o stabilności wyniku.
 
 #cv-results-table("./outputs/tables/model_cv_results.csv")
 
+Najlepszy średni wynik macro F1 uzyskał las losowy: 0.841. Kolejny był kNN z kodowaniem one-hot z wynikiem 0.804. Las losowy miał również wyższą balanced accuracy (0.828 wobec 0.777) i accuracy (0.897 wobec 0.877). Na tej podstawie, przed sprawdzeniem holdoutu, wybrałem las losowy jako model końcowy.
+
 #figure(
   image("./outputs/figures/model_comparison.svg", width: 100%),
-  caption: [Porównanie wszystkich modeli na zbiorze testowym.],
+  caption: [Porównanie wszystkich modeli w walidacji krzyżowej na zbiorze treningowym.],
 )
 
-Jako model końcowy według głównego kryterium holdout macro F1 wybrano kNN z kodowaniem one-hot. Ten wybór jest uzasadniony tym, że klasa podejrzana jest mała i nie powinna być pomijana przez miarę oceny. Jednocześnie las losowy jest najlepszą alternatywą, szczególnie gdy ważniejsza jest stabilność walidacyjna i interpretowalność przez ważność cech.
+Po zakończeniu selekcji dopasowałem las losowy do całego zbioru treningowego i jednokrotnie oceniłem na nietkniętym zbiorze testowym. Uzyskane wyniki są następujące:
+
+#holdout-results-table("./outputs/tables/model_test_results.csv")
+
+Wynik holdout jest zgodny z walidacją: accuracy wynosi 0.893, balanced accuracy 0.831, a macro F1 0.848. Brak dużego spadku względem średniej CV nie wskazuje na silne przeuczenie do zbioru treningowego.
+
+#class-results-table("./outputs/tables/best_model_classification_report.csv")
+
+Klasa podejrzana pozostaje najtrudniejsza: jej recall wynosi 0.667, podczas gdy dla phishingu i stron legalnych przekracza 0.90. Model rozpoznał 14 z 21 stron podejrzanych; trzy zaklasyfikował jako phishing, a cztery jako legalne. Wynik tej klasy należy interpretować ostrożnie ze względu na małą liczność.
 
 #figure(
   image("./outputs/figures/best_model_confusion_matrix.svg", width: 70%),
-  caption: [Macierz pomyłek modelu końcowego wybranego po macro F1.],
+  caption: [Macierz pomyłek lasu losowego na końcowym zbiorze testowym.],
 )
 
 == Interpretowalność
 
-Dla najlepszego modelu drzewiastego obliczono dwa typy ważności cech. Pierwszy to ważność wbudowana w las losowy, oparta na spadku nieczystości w drzewach. Drugi to permutation importance, czyli spadek macro F1 po losowym przemieszaniu wartości danej cechy na zbiorze testowym @sklearn_permutation_importance.
+Dla wybranego modelu końcowego obliczyłem dwa typy ważności cech. Pierwszy to ważność wbudowana w las losowy, oparta na spadku nieczystości w drzewach. Drugi to permutation importance, czyli spadek macro F1 po losowym przemieszaniu wartości danej cechy na zbiorze testowym. Analizę tę wykonałem dopiero po zakończeniu wyboru modelu @sklearn_permutation_importance.
 
 Obie metody wskazują podobny zestaw istotnych predyktorów. Najważniejsze są `SFH`, `SSLfinal_State`, `URL_of_Anchor`, `Request_URL` i `URL_Length`. Cechy `having_IP_Address` oraz `age_of_domain` mają mały wpływ w permutation importance. Dla `age_of_domain` wynik jest lekko ujemny, co oznacza, że po przemieszaniu tej cechy wynik testowy nie pogorszył się w średniej z powtórzeń. Nie należy tego interpretować jako rzeczywistego efektu ochronnego, lecz jako sygnał małej przydatności tej cechy w dopasowanym modelu.
 
@@ -305,9 +321,9 @@ Nie użyto SHAP w głównej analizie. Dla tego zbioru liczba cech jest mała, a 
 
 Analizowane modele nadają się do klasyfikacji stron w tym zbiorze, ale ich przydatność zależy od sposobu kodowania cech i od wybranej miary oceny. Modele bazowe pokazują, że sama accuracy może być myląca. Model większościowy ma wynik accuracy powyżej 0.5, ale nie rozpoznaje klas podejrzanych i legalnych w użyteczny sposób.
 
-Najlepszym modelem według holdout macro F1 jest kNN z kodowaniem one-hot. Ten model osiągnął macro F1 0.851, balanced accuracy 0.826 i accuracy 0.889. Jest to dobry wynik, ponieważ macro F1 silniej uwzględnia małą klasę podejrzaną niż sama accuracy. Las losowy osiągnął podobny wynik: macro F1 0.848, balanced accuracy 0.831 i accuracy 0.893. W walidacji krzyżowej las losowy był najlepszy, dlatego jest ważną alternatywą dla modelu końcowego.
+Model końcowy wybrałem wyłącznie na podstawie walidacji krzyżowej zbioru treningowego. Las losowy uzyskał najwyższe średnie macro F1 (0.841), balanced accuracy (0.828) i accuracy (0.897). Na nietkniętym wcześniej holdoucie osiągnął macro F1 0.848, balanced accuracy 0.831 i accuracy 0.893. Zbliżone wyniki obu etapów wspierają wniosek, że model dobrze generalizuje w obrębie tego zbioru.
 
-W praktyce wybrałbym kNN, jeśli najważniejszym kryterium jest wynik holdout macro F1. Wybrałbym las losowy, jeśli potrzebna jest stabilniejsza ocena w walidacji krzyżowej i prostsza interpretacja ważności cech. Różnica między tymi modelami jest mała, więc nie należy jej przedstawiać jako dużej przewagi jednej metody.
+kNN z kodowaniem one-hot był drugim modelem w walidacji krzyżowej z macro F1 0.804. Nadal jest sensowną metodą dla tych danych, ale nie został wybrany, ponieważ ustępował lasowi losowemu we wszystkich trzech głównych średnich metrykach CV. Holdout nie był używany do rozstrzygania między tymi modelami.
 
 Najtrudniejsza pozostaje klasa podejrzana. Ma tylko 103 obserwacje w całym zbiorze i 21 w zbiorze testowym. Pojedyncze błędy tej klasy mocno wpływają na recall i F1. Z tego powodu wnioski dla klasy podejrzanej są mniej stabilne niż dla klas phishingowych i legalnych.
 

@@ -5,22 +5,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib.pyplot as plt
-import pandas as pd
-import seaborn as sns
-from sklearn.base import clone
-from sklearn.inspection import PartialDependenceDisplay, permutation_importance
-
-from phishing_project.data import FEATURE_COLUMNS, write_csv
-from phishing_project.evaluation import (
-    classification_report_rows,
-    confusion_matrix_rows,
-    cross_validation_rows,
-    test_metric_rows,
-)
+from phishing_project.data import write_csv
+from phishing_project.evaluation import cross_validation_rows
 from phishing_project.modeling import tree_models
-from phishing_project.plots import plot_confusion_matrix, plot_model_comparison
-from phishing_project.preprocessing import RANDOM_STATE, load_dataframe, make_split
+from phishing_project.plots import CV_METRICS, plot_model_comparison
+from phishing_project.preprocessing import load_dataframe, make_split
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TABLES = PROJECT_ROOT / "outputs/tables"
@@ -33,105 +22,19 @@ def main() -> None:
     models = tree_models()
 
     cv_rows = cross_validation_rows(models, split)
-    test_rows = test_metric_rows(models, split)
-    report_rows = classification_report_rows(models, split)
-    best_model_name = str(test_rows[0]["model"])
-    best_model = clone(models[best_model_name]).fit(split.X_train, split.y_train)
-    cm_rows = confusion_matrix_rows(best_model_name, models[best_model_name], split)
-    importance_rows = feature_importance_rows(best_model_name, best_model)
-    permutation_rows = permutation_importance_rows(best_model_name, best_model, split)
+    best_model_name = str(cv_rows[0]["model"])
 
     write_csv(TABLES / "tree_model_cv_results.csv", cv_rows)
-    write_csv(TABLES / "tree_model_test_results.csv", test_rows)
-    write_csv(TABLES / "tree_model_classification_report.csv", report_rows)
-    write_csv(TABLES / "tree_model_confusion_matrix.csv", cm_rows)
-    write_csv(TABLES / "tree_model_feature_importance.csv", importance_rows)
-    write_csv(TABLES / "tree_model_permutation_importance.csv", permutation_rows)
 
     plot_model_comparison(
-        test_rows,
+        cv_rows,
         FIGURES / "tree_model_comparison.svg",
-        "Porownanie modeli drzewiastych na zbiorze testowym",
+        "Porownanie modeli drzewiastych w walidacji krzyzowej",
         figsize=(8, 4.5),
         label_rotation=25,
+        metrics=CV_METRICS,
     )
-    plot_confusion_matrix(
-        cm_rows,
-        best_model_name,
-        FIGURES / "tree_best_confusion_matrix.svg",
-    )
-    plot_importance(importance_rows, "tree_feature_importance.svg", "Feature importance")
-    plot_importance(permutation_rows, "tree_permutation_importance.svg", "Permutation importance")
-    plot_partial_dependence(best_model, [row["feature"] for row in permutation_rows[:3]], split)
-    print(f"Best tree model by holdout macro F1: {best_model_name}")
-
-
-def feature_importance_rows(model_name: str, fitted) -> list[dict[str, object]]:
-    importances = fitted.feature_importances_
-    rows = [
-        {
-            "model": model_name,
-            "feature": feature,
-            "importance": round(float(importance), 6),
-        }
-        for feature, importance in zip(FEATURE_COLUMNS, importances, strict=True)
-    ]
-    return sorted(rows, key=lambda row: float(row["importance"]), reverse=True)
-
-
-def permutation_importance_rows(model_name: str, fitted, split) -> list[dict[str, object]]:
-    result = permutation_importance(
-        fitted,
-        split.X_test,
-        split.y_test,
-        scoring="f1_macro",
-        n_repeats=30,
-        random_state=RANDOM_STATE,
-    )
-    rows = [
-        {
-            "model": model_name,
-            "feature": feature,
-            "importance": round(float(mean), 6),
-            "importance_std": round(float(std), 6),
-        }
-        for feature, mean, std in zip(
-            FEATURE_COLUMNS,
-            result.importances_mean,
-            result.importances_std,
-            strict=True,
-        )
-    ]
-    return sorted(rows, key=lambda row: float(row["importance"]), reverse=True)
-
-
-def plot_importance(rows: list[dict[str, object]], filename: str, title: str) -> None:
-    data = pd.DataFrame(rows).head(9)
-    plt.figure(figsize=(8, 4.5))
-    sns.barplot(data=data, y="feature", x="importance")
-    plt.title(title)
-    plt.xlabel("Waznosc")
-    plt.ylabel("")
-    plt.tight_layout()
-    plt.savefig(FIGURES / filename)
-    plt.close()
-
-
-def plot_partial_dependence(fitted, features: list[str], split) -> None:
-    if not features:
-        return
-    PartialDependenceDisplay.from_estimator(
-        fitted,
-        split.X_train.astype(float),
-        features=features,
-        target=-1,
-        kind="average",
-        grid_resolution=3,
-    )
-    plt.suptitle("Partial dependence dla klasy phishingowej")
-    plt.tight_layout()
-    plt.savefig(FIGURES / "tree_pdp.svg")
-    plt.close()
+    print(f"Best tree model by cross-validation macro F1: {best_model_name}")
 
 
 if __name__ == "__main__":
