@@ -19,6 +19,7 @@ from phishing_project.evaluation import (
     test_metric_rows,
 )
 from phishing_project.modeling import tree_models
+from phishing_project.plots import plot_confusion_matrix, plot_model_comparison
 from phishing_project.preprocessing import RANDOM_STATE, load_dataframe, make_split
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -47,8 +48,18 @@ def main() -> None:
     write_csv(TABLES / "tree_model_feature_importance.csv", importance_rows)
     write_csv(TABLES / "tree_model_permutation_importance.csv", permutation_rows)
 
-    plot_model_comparison(test_rows)
-    plot_confusion_matrix(cm_rows, best_model_name)
+    plot_model_comparison(
+        test_rows,
+        FIGURES / "tree_model_comparison.svg",
+        "Porownanie modeli drzewiastych na zbiorze testowym",
+        figsize=(8, 4.5),
+        label_rotation=25,
+    )
+    plot_confusion_matrix(
+        cm_rows,
+        best_model_name,
+        FIGURES / "tree_best_confusion_matrix.svg",
+    )
     plot_importance(importance_rows, "tree_feature_importance.svg", "Feature importance")
     plot_importance(permutation_rows, "tree_permutation_importance.svg", "Permutation importance")
     plot_partial_dependence(best_model, [row["feature"] for row in permutation_rows[:3]], split)
@@ -92,40 +103,6 @@ def permutation_importance_rows(model_name: str, fitted, split) -> list[dict[str
         )
     ]
     return sorted(rows, key=lambda row: float(row["importance"]), reverse=True)
-
-
-def plot_model_comparison(rows: list[dict[str, object]]) -> None:
-    FIGURES.mkdir(parents=True, exist_ok=True)
-    data = pd.DataFrame(rows).melt(
-        id_vars="model",
-        value_vars=["accuracy", "balanced_accuracy", "macro_f1"],
-        var_name="metric",
-        value_name="value",
-    )
-    plt.figure(figsize=(8, 4.5))
-    sns.barplot(data=data, x="model", y="value", hue="metric")
-    plt.xticks(rotation=25, ha="right")
-    plt.ylim(0, 1)
-    plt.title("Porownanie modeli drzewiastych na zbiorze testowym")
-    plt.xlabel("")
-    plt.ylabel("Wartosc metryki")
-    plt.tight_layout()
-    plt.savefig(FIGURES / "tree_model_comparison.svg")
-    plt.close()
-
-
-def plot_confusion_matrix(rows: list[dict[str, object]], model_name: str) -> None:
-    matrix = pd.DataFrame(rows).pivot(index="true_class", columns="predicted_class", values="count")
-    order = ["phishing", "suspicious", "legitimate"]
-    matrix = matrix.loc[order, order]
-    plt.figure(figsize=(5.5, 4.5))
-    sns.heatmap(matrix, annot=True, fmt="d", cmap="Blues", cbar=False)
-    plt.title(f"Macierz pomylek: {model_name}")
-    plt.xlabel("Predykcja")
-    plt.ylabel("Klasa prawdziwa")
-    plt.tight_layout()
-    plt.savefig(FIGURES / "tree_best_confusion_matrix.svg")
-    plt.close()
 
 
 def plot_importance(rows: list[dict[str, object]], filename: str, title: str) -> None:

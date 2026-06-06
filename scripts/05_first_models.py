@@ -5,10 +5,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib.pyplot as plt
-import pandas as pd
-import seaborn as sns
-
 from phishing_project.data import write_csv
 from phishing_project.evaluation import (
     classification_report_rows,
@@ -17,6 +13,7 @@ from phishing_project.evaluation import (
     test_metric_rows,
 )
 from phishing_project.modeling import first_stage_models
+from phishing_project.plots import plot_confusion_matrix, plot_model_comparison
 from phishing_project.preprocessing import load_dataframe, make_split
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -40,43 +37,19 @@ def main() -> None:
     write_csv(TABLES / "first_model_classification_report.csv", report_rows)
     write_csv(TABLES / "first_model_confusion_matrix.csv", cm_rows)
 
-    plot_model_comparison(test_rows)
-    plot_confusion_matrix(cm_rows, str(best_model_name))
-    print(f"Best first-stage model by cross-validation macro F1: {best_model_name}")
-
-
-def plot_model_comparison(rows: list[dict[str, object]]) -> None:
-    FIGURES.mkdir(parents=True, exist_ok=True)
-    data = pd.DataFrame(rows).melt(
-        id_vars="model",
-        value_vars=["accuracy", "balanced_accuracy", "macro_f1"],
-        var_name="metric",
-        value_name="value",
+    plot_model_comparison(
+        test_rows,
+        FIGURES / "first_model_comparison.svg",
+        "Porownanie pierwszych modeli na zbiorze testowym",
+        figsize=(10, 5),
+        label_rotation=35,
     )
-    plt.figure(figsize=(10, 5))
-    sns.barplot(data=data, x="model", y="value", hue="metric")
-    plt.xticks(rotation=35, ha="right")
-    plt.ylim(0, 1)
-    plt.title("Porownanie pierwszych modeli na zbiorze testowym")
-    plt.xlabel("")
-    plt.ylabel("Wartosc metryki")
-    plt.tight_layout()
-    plt.savefig(FIGURES / "first_model_comparison.svg")
-    plt.close()
-
-
-def plot_confusion_matrix(rows: list[dict[str, object]], model_name: str) -> None:
-    matrix = pd.DataFrame(rows).pivot(index="true_class", columns="predicted_class", values="count")
-    order = ["phishing", "suspicious", "legitimate"]
-    matrix = matrix.loc[order, order]
-    plt.figure(figsize=(5.5, 4.5))
-    sns.heatmap(matrix, annot=True, fmt="d", cmap="Blues", cbar=False)
-    plt.title(f"Macierz pomylek: {model_name}")
-    plt.xlabel("Predykcja")
-    plt.ylabel("Klasa prawdziwa")
-    plt.tight_layout()
-    plt.savefig(FIGURES / "first_best_confusion_matrix.svg")
-    plt.close()
+    plot_confusion_matrix(
+        cm_rows,
+        str(best_model_name),
+        FIGURES / "first_best_confusion_matrix.svg",
+    )
+    print(f"Best first-stage model by cross-validation macro F1: {best_model_name}")
 
 
 if __name__ == "__main__":
