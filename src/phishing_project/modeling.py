@@ -14,9 +14,8 @@ from sklearn.tree import DecisionTreeClassifier
 
 from phishing_project.preprocessing import (
     RANDOM_STATE,
-    categorical_code_preprocessor,
-    one_hot_preprocessor,
-    state_preprocessor,
+    categorical_encoder,
+    one_hot_encoder,
 )
 
 
@@ -25,16 +24,14 @@ def first_stage_models() -> dict[str, object]:
     return {
         "baseline_majority": DummyClassifier(strategy="most_frequent"),
         "baseline_stratified": DummyClassifier(strategy="stratified", random_state=RANDOM_STATE),
-        "logistic_state": Pipeline(
-            [
-                ("preprocess", state_preprocessor()),
-                ("model", LogisticRegression(max_iter=2000, random_state=RANDOM_STATE)),
-            ]
+        "logistic_state": LogisticRegression(
+            max_iter=2000,
+            random_state=RANDOM_STATE,
         ),
         "logistic_regularized_one_hot": GridSearchCV(
             Pipeline(
                 [
-                    ("preprocess", one_hot_preprocessor()),
+                    ("preprocess", one_hot_encoder()),
                     ("model", LogisticRegression(max_iter=2000, random_state=RANDOM_STATE)),
                 ]
             ),
@@ -42,24 +39,17 @@ def first_stage_models() -> dict[str, object]:
             scoring="f1_macro",
             cv=cv,
         ),
-        "lda_state": Pipeline(
-            [("preprocess", state_preprocessor()), ("model", LinearDiscriminantAnalysis())]
-        ),
-        "qda_state": Pipeline(
-            [
-                ("preprocess", state_preprocessor()),
-                ("model", QuadraticDiscriminantAnalysis(reg_param=0.1)),
-            ]
-        ),
+        "lda_state": LinearDiscriminantAnalysis(),
+        "qda_state": QuadraticDiscriminantAnalysis(reg_param=0.1),
         "knn_one_hot": GridSearchCV(
-            Pipeline([("preprocess", one_hot_preprocessor()), ("model", KNeighborsClassifier())]),
+            Pipeline([("preprocess", one_hot_encoder()), ("model", KNeighborsClassifier())]),
             {"model__n_neighbors": [3, 5, 7, 11, 15, 21]},
             scoring="f1_macro",
             cv=cv,
         ),
         "categorical_nb": Pipeline(
             [
-                ("preprocess", categorical_code_preprocessor()),
+                ("preprocess", categorical_encoder()),
                 ("model", CategoricalNB(alpha=1.0)),
             ]
         ),
@@ -68,46 +58,22 @@ def first_stage_models() -> dict[str, object]:
 
 def tree_models() -> dict[str, object]:
     return {
-        "decision_tree_pruned": Pipeline(
-            [
-                ("preprocess", state_preprocessor()),
-                (
-                    "model",
-                    DecisionTreeClassifier(
-                        max_depth=5,
-                        min_samples_leaf=5,
-                        ccp_alpha=0.001,
-                        random_state=RANDOM_STATE,
-                    ),
-                ),
-            ]
+        "decision_tree_pruned": DecisionTreeClassifier(
+            max_depth=5,
+            min_samples_leaf=5,
+            ccp_alpha=0.001,
+            random_state=RANDOM_STATE,
         ),
-        "random_forest": Pipeline(
-            [
-                ("preprocess", state_preprocessor()),
-                (
-                    "model",
-                    RandomForestClassifier(
-                        n_estimators=400,
-                        max_features="sqrt",
-                        min_samples_leaf=2,
-                        random_state=RANDOM_STATE,
-                    ),
-                ),
-            ]
+        "random_forest": RandomForestClassifier(
+            n_estimators=400,
+            max_features="sqrt",
+            min_samples_leaf=2,
+            random_state=RANDOM_STATE,
         ),
-        "gradient_boosting": Pipeline(
-            [
-                ("preprocess", state_preprocessor()),
-                (
-                    "model",
-                    GradientBoostingClassifier(
-                        n_estimators=150,
-                        learning_rate=0.05,
-                        max_depth=2,
-                        random_state=RANDOM_STATE,
-                    ),
-                ),
-            ]
+        "gradient_boosting": GradientBoostingClassifier(
+            n_estimators=150,
+            learning_rate=0.05,
+            max_depth=2,
+            random_state=RANDOM_STATE,
         ),
     }

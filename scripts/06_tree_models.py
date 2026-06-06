@@ -59,7 +59,7 @@ def main() -> None:
 
 
 def feature_importance_rows(model_name: str, fitted) -> list[dict[str, object]]:
-    importances = fitted.named_steps["model"].feature_importances_
+    importances = fitted.feature_importances_
     rows = [
         {
             "model": model_name,
