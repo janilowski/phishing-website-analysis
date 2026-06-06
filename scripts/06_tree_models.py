@@ -22,7 +22,7 @@ from phishing_project.evaluation import (  # noqa: E402
     cross_validation_rows,
     test_metric_rows,
 )
-from phishing_project.modeling import TREE_ASSUMPTION_ROWS, tree_models  # noqa: E402
+from phishing_project.modeling import tree_models  # noqa: E402
 from phishing_project.preprocessing import RANDOM_STATE, load_dataframe, make_split  # noqa: E402
 
 TABLES = PROJECT_ROOT / "outputs/tables"
@@ -49,7 +49,6 @@ def main() -> None:
     write_csv(TABLES / "tree_model_confusion_matrix.csv", cm_rows)
     write_csv(TABLES / "tree_model_feature_importance.csv", importance_rows)
     write_csv(TABLES / "tree_model_permutation_importance.csv", permutation_rows)
-    write_csv(TABLES / "tree_model_assumption_checks.csv", TREE_ASSUMPTION_ROWS)
 
     plot_model_comparison(test_rows)
     plot_confusion_matrix(cm_rows, best_model_name)

@@ -18,7 +18,6 @@ PYTHON_STEPS = [
     "05_first_models.py",
     "06_tree_models.py",
     "07_final_comparison.py",
-    "08_assumption_checks.py",
 ]
 
 
@@ -27,7 +26,7 @@ def main() -> None:
         run([sys.executable, str(PROJECT_ROOT / "scripts" / script)])
 
     if shutil.which("typst"):
-        run(["typst", "compile", "--root", ".", "report/main.typ", "outputs/report.pdf"])
+        run(["typst", "compile", "--root", ".", "report.typ", "outputs/report.pdf"])
     else:
         print("Skipped PDF compilation: typst is not available.")
 

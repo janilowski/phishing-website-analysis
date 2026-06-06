@@ -20,7 +20,7 @@ from phishing_project.evaluation import (  # noqa: E402
     cross_validation_rows,
     test_metric_rows,
 )
-from phishing_project.modeling import ASSUMPTION_ROWS, first_stage_models  # noqa: E402
+from phishing_project.modeling import first_stage_models  # noqa: E402
 from phishing_project.preprocessing import load_dataframe, make_split  # noqa: E402
 
 TABLES = PROJECT_ROOT / "outputs/tables"
@@ -42,7 +42,6 @@ def main() -> None:
     write_csv(TABLES / "first_model_test_results.csv", test_rows)
     write_csv(TABLES / "first_model_classification_report.csv", report_rows)
     write_csv(TABLES / "first_model_confusion_matrix.csv", cm_rows)
-    write_csv(TABLES / "first_model_assumption_checks.csv", ASSUMPTION_ROWS)
 
     plot_model_comparison(test_rows)
     plot_confusion_matrix(cm_rows, str(best_model_name))

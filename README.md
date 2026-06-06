@@ -17,7 +17,7 @@ Skrypt tworzy tabele w `outputs/tables`, wykresy w `outputs/figures` i, jeśli
 Raport można skompilować osobno:
 
 ```bash
-typst compile --root . report/main.typ outputs/report.pdf
+typst compile --root . report.typ outputs/report.pdf
 ```
 
 ## Główne pliki
@@ -25,5 +25,5 @@ typst compile --root . report/main.typ outputs/report.pdf
 - `PhishingData.arff` - lokalny zbiór danych.
 - `src/phishing_project/` - kod ładowania danych, preprocessingu, modeli i metryk.
 - `scripts/` - kolejne etapy analizy.
-- `report/main.typ` - raport.
+- `report.typ` - raport.
 - `outputs/` - wygenerowane tabele, wykresy i PDF.
