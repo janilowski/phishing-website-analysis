@@ -118,11 +118,16 @@ def validate_dataset(dataset: Dataset) -> None:
 def dataset_summary(dataset: Dataset) -> list[dict[str, str | int]]:
     """Return compact summary rows suitable for CSV export."""
 
+    missing_values = sum(
+        value is None
+        for row in dataset.rows
+        for value in row.values()
+    )
     return [
         {"metric": "observations", "value": len(dataset.rows)},
         {"metric": "features", "value": len(FEATURE_COLUMNS)},
         {"metric": "target", "value": TARGET_COLUMN},
-        {"metric": "missing_values", "value": 0},
+        {"metric": "missing_values", "value": missing_values},
     ]
 
 
