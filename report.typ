@@ -200,21 +200,21 @@ W pierwszym etapie porównałem modele bazowe, regresję logistyczną oraz klasy
 
 === Modele bazowe
 
-Modele bazowe nie wykorzystują rzeczywistej zależności między cechami i klasą. Pierwszy z nich zawsze przewiduje najczęstszą klasę, czyli phishing. Drugi losuje klasy zgodnie z ich rozkładem w zbiorze treningowym. Ich rola jest kontrolna: pokazują, jaki wynik można uzyskać bez właściwego modelowania.
+Modele bazowe nie wykorzystują rzeczywistej zależności między cechami i klasą. Pierwszy z nich zawsze przewiduje najczęstszą klasę, czyli phishing. Drugi losuje klasy zgodnie z ich rozkładem w zbiorze treningowym. Ich rola jest kontrolna: pokazują, jaki wynik mogłem uzyskać bez właściwego modelowania.
 
 Model większościowy osiągnął w walidacji średnią accuracy 0.519, ale macro F1 tylko 0.228. Wynik ten pokazuje, że sama dokładność jest myląca: model poprawnie rozpoznaje tylko klasę phishingową i całkowicie pomija klasy podejrzane oraz legalne. Losowy model stratyfikowany osiągnął średnie macro F1 równe 0.329.
 
 === Regresja logistyczna
 
-Regresja logistyczna modeluje prawdopodobieństwa klas przez liniową kombinację cech. W analizie użyto dwóch wariantów. Pierwszy pozostawia oryginalne kody cech. Drugi używa kodowania one-hot oraz dobiera siłę regularizacji na podstawie walidacji krzyżowej.
+Regresja logistyczna modeluje prawdopodobieństwa klas przez liniową kombinację cech. W analizie użyłem dwóch wariantów. Pierwszy pozostawia oryginalne kody cech. Drugi używa kodowania one-hot oraz dobiera siłę regularizacji na podstawie walidacji krzyżowej.
 
 Założenie liniowego wpływu cech na logarytm szans jest uproszczeniem. Dlatego wariant one-hot jest istotny: nie wymusza, aby odległość między `-1` i `0` była taka sama jak między `0` i `1`. W walidacji krzyżowej regresja logistyczna z one-hot uzyskała średnie macro F1 równe 0.683, więcej niż wariant z kodami stanów, dla którego wynik wyniósł 0.622. Potwierdza to, że sposób reprezentacji kilkuwartościowych cech ma znaczenie.
 
 === LDA, QDA, kNN i naiwny Bayes
 
-LDA i QDA są klasycznymi modelami dyskryminacyjnymi. Ich założenia są słabo dopasowane do tego zbioru, ponieważ cechy są dyskretne i mają niewiele poziomów. LDA zakłada podobną macierz kowariancji w klasach, a QDA osobne macierze kowariancji. Dla QDA zastosowano regularizację, ponieważ klasa podejrzana jest mała.
+LDA i QDA są klasycznymi modelami dyskryminacyjnymi. Ich założenia są słabo dopasowane do tego zbioru, ponieważ cechy są dyskretne i mają niewiele poziomów. LDA zakłada podobną macierz kowariancji w klasach, a QDA osobne macierze kowariancji. Dla QDA zastosowałem regularizację, ponieważ klasa podejrzana jest mała.
 
-kNN klasyfikuje obserwację na podstawie najbliższych przykładów ze zbioru treningowego. Dla tego modelu użyto kodowania one-hot, aby nie narzucać arbitralnej odległości między kodami cech. Liczbę sąsiadów dobrano w walidacji krzyżowej.
+kNN klasyfikuje obserwację na podstawie najbliższych przykładów ze zbioru treningowego. Dla tego modelu użyłem kodowania one-hot, aby nie narzucać arbitralnej odległości między kodami cech. Liczbę sąsiadów dobrałem w walidacji krzyżowej.
 
 Naiwny klasyfikator Bayesa jest naturalny dla cech dyskretnych, ale zakłada warunkową niezależność cech przy znanej klasie. EDA pokazała zależności między częścią cech, więc to założenie jest uproszczone.
 
@@ -225,13 +225,13 @@ Najlepszy wynik w tej grupie uzyskał kNN z kodowaniem one-hot. W walidacji krzy
   caption: [Porównanie pierwszych modeli w walidacji krzyżowej na zbiorze treningowym.],
 )
 
-Na tym etapie wniosek jest następujący: sposób reprezentacji cech ma duże znaczenie. Niższe macro F1 i balanced accuracy modeli korzystających bezpośrednio z kodów stanów wskazują na mniej równomierną jakość między klasami. Kodowanie one-hot poprawia wyniki regresji logistycznej i pozwala sensownie zastosować kNN.
+Na tym etapie wniosek jest następujący: sposób reprezentacji cech ma duże znaczenie. Niższe macro F1 i balanced accuracy modeli korzystających bezpośrednio z kodów stanów wskazują na mniej równomierną jakość między klasami. Kodowanie one-hot poprawia wyniki regresji logistycznej i pozwala mi sensownie zastosować kNN.
 
 == Modele drzewiaste
 
-W kolejnym etapie zastosowano trzy modele drzewiaste: pojedyncze drzewo decyzyjne z ograniczeniem złożoności, las losowy oraz gradient boosting. Modele te dobrze pasują do danych dyskretnych, ponieważ nie wymagają normalności, liniowości ani skalowania cech. Nadal trzeba jednak kontrolować przeuczenie, zwłaszcza przy małej klasie podejrzanej.
+W kolejnym etapie zastosowałem trzy modele drzewiaste: pojedyncze drzewo decyzyjne z ograniczeniem złożoności, las losowy oraz gradient boosting. Modele te dobrze pasują do danych dyskretnych, ponieważ nie wymagają normalności, liniowości ani skalowania cech. Nadal musiałem jednak kontrolować przeuczenie, zwłaszcza przy małej klasie podejrzanej.
 
-Pojedyncze drzewo ograniczono przez maksymalną głębokość, minimalną liczność liścia oraz parametr `ccp_alpha`. Taki model jest czytelny, ale jego wynik może zależeć od pojedynczych podziałów. Las losowy zmniejsza tę niestabilność przez łączenie wielu drzew. Boosting buduje sekwencję płytkich drzew, które poprawiają błędy poprzednich etapów.
+Pojedyncze drzewo ograniczyłem przez maksymalną głębokość, minimalną liczność liścia oraz parametr `ccp_alpha`. Taki model jest czytelny, ale jego wynik może zależeć od pojedynczych podziałów. Las losowy zmniejsza tę niestabilność przez łączenie wielu drzew. Boosting buduje sekwencję płytkich drzew, które poprawiają błędy poprzednich etapów.
 
 Najlepszym modelem drzewiastym w walidacji krzyżowej okazał się las losowy. Uzyskał średnią accuracy 0.897, balanced accuracy 0.828 i macro F1 0.841. Odchylenie standardowe macro F1 wyniosło 0.050, co wskazuje na pewną zmienność między foldami wynikającą między innymi z małej klasy podejrzanej. Pojedyncze drzewo osiągnęło średnie macro F1 0.756, a boosting 0.708 @sklearn_cross_validation.
 
@@ -254,9 +254,9 @@ Założenia modeli sprawdziłem przed interpretacją wyników. W tym zbiorze gł
   [`baseline`], [Nie zakłada zależności cech z klasą.], [Porównanie z rozkładem klas i właściwymi modelami.], [Wyłącznie punkt odniesienia.],
   [`logistic`], [Addytywny wpływ cech na logarytm szans; ryzyko narzucenia liniowości kodom.], [Porównanie kodów stanów z kodowaniem one-hot i regularizacją.], [Wariant one-hot jest lepiej dopasowany do tych danych.],
   [`LDA`], [Wielowymiarowa normalność i wspólna macierz kowariancji klas.], [Cechy mają tylko dwa lub trzy poziomy i nie są ciągłe.], [Założenia są wyraźnie naruszone; model jest punktem porównania.],
-  [`QDA`], [Normalność i osobne, stabilnie oszacowane macierze kowariancji.], [Klasa podejrzana ma 82 obserwacje treningowe; zastosowano regularizację.], [Wynik wymaga ostrożnej interpretacji.],
+  [`QDA`], [Normalność i osobne, stabilnie oszacowane macierze kowariancji.], [Klasa podejrzana ma 82 obserwacje treningowe; zastosowałem regularizację.], [Wynik wymaga ostrożnej interpretacji.],
   [`kNN`], [Odległość między obserwacjami musi mieć sens.], [Kodowanie one-hot oraz dobór `k` w walidacji krzyżowej.], [Reprezentacja jest adekwatna, ale wynik zależy od `k`.],
-  [`CategoricalNB`], [Warunkowa niezależność cech przy znanej klasie.], [Zależności między predyktorami oceniono współczynnikiem Cramera V.], [Założenie jest uproszczone, mimo właściwego typu danych.],
+  [`CategoricalNB`], [Warunkowa niezależność cech przy znanej klasie.], [Zależności między predyktorami oceniłem współczynnikiem Cramera V.], [Założenie jest uproszczone, mimo właściwego typu danych.],
   [`decision_tree`], [Ryzyko dużej wariancji i dopasowania do szumu.], [Ograniczenie głębokości i liczności liści oraz przycinanie `ccp_alpha`.], [Model jest czytelny, ale mniej stabilny od zespołów drzew.],
   [`random_forest`], [Ryzyko przeuczenia i niestabilnej ważności cech.], [Losowanie cech, kontrola liści i porównanie wyników między foldami.], [Model dobrze pasuje do danych i ma stabilne wyniki walidacyjne.],
   [`boosting`], [Ryzyko przeuczenia kolejnych drzew do błędów treningowych.], [Płytkie drzewa, małe tempo uczenia i walidacja krzyżowa.], [Model jest dopuszczalny, ale uzyskuje niższe macro F1 niż las losowy.],
@@ -285,7 +285,7 @@ Wynik holdout jest zgodny z walidacją: accuracy wynosi 0.893, balanced accuracy
 
 #class-results-table("./outputs/tables/best_model_classification_report.csv")
 
-Klasa podejrzana pozostaje najtrudniejsza: jej recall wynosi 0.667, podczas gdy dla phishingu i stron legalnych przekracza 0.90. Model rozpoznał 14 z 21 stron podejrzanych; trzy zaklasyfikował jako phishing, a cztery jako legalne. Wynik tej klasy należy interpretować ostrożnie ze względu na małą liczność.
+Klasa podejrzana pozostaje najtrudniejsza: jej recall wynosi 0.667, podczas gdy dla phishingu i stron legalnych przekracza 0.90. Model rozpoznał 14 z 21 stron podejrzanych; trzy zaklasyfikował jako phishing, a cztery jako legalne. Wynik tej klasy interpretuję ostrożnie ze względu na małą liczność.
 
 #figure(
   image("./outputs/figures/best_model_confusion_matrix.svg", width: 70%),
@@ -296,7 +296,7 @@ Klasa podejrzana pozostaje najtrudniejsza: jej recall wynosi 0.667, podczas gdy 
 
 Dla wybranego modelu końcowego obliczyłem dwa typy ważności cech. Pierwszy to ważność wbudowana w las losowy, oparta na spadku nieczystości w drzewach. Drugi to permutation importance, czyli spadek macro F1 po losowym przemieszaniu wartości danej cechy na zbiorze testowym. Analizę tę wykonałem dopiero po zakończeniu wyboru modelu @sklearn_permutation_importance.
 
-Obie metody wskazują podobny zestaw istotnych predyktorów. Najważniejsze są `SFH`, `SSLfinal_State`, `URL_of_Anchor`, `Request_URL` i `URL_Length`. Cechy `having_IP_Address` oraz `age_of_domain` mają mały wpływ w permutation importance. Dla `age_of_domain` wynik jest lekko ujemny, co oznacza, że po przemieszaniu tej cechy wynik testowy nie pogorszył się w średniej z powtórzeń. Nie należy tego interpretować jako rzeczywistego efektu ochronnego, lecz jako sygnał małej przydatności tej cechy w dopasowanym modelu.
+Obie metody wskazują podobny zestaw istotnych predyktorów. Najważniejsze są `SFH`, `SSLfinal_State`, `URL_of_Anchor`, `Request_URL` i `URL_Length`. Cechy `having_IP_Address` oraz `age_of_domain` mają mały wpływ w permutation importance. Dla `age_of_domain` wynik jest lekko ujemny, co oznacza, że po przemieszaniu tej cechy wynik testowy nie pogorszył się w średniej z powtórzeń. Nie interpretuję tego jako rzeczywistego efektu ochronnego, lecz jako sygnał małej przydatności tej cechy w dopasowanym modelu.
 
 #figure(
   image("./outputs/figures/tree_feature_importance.svg", width: 85%),
@@ -308,14 +308,14 @@ Obie metody wskazują podobny zestaw istotnych predyktorów. Najważniejsze są 
   caption: [Permutation importance dla lasu losowego, metryka macro F1.],
 )
 
-Wykresy partial dependence przygotowano dla trzech najważniejszych cech według permutation importance i dla klasy phishingowej. Ich rola jest pomocnicza: pokazują przeciętną zmianę predykcji przy zmianie jednej cechy, ale dla cech dyskretnych z niewielką liczbą poziomów nie należy ich traktować jak gładkich zależności funkcyjnych.
+Wykresy partial dependence przygotowałem dla trzech najważniejszych cech według permutation importance i dla klasy phishingowej. Ich rola jest pomocnicza: pokazują przeciętną zmianę predykcji przy zmianie jednej cechy, ale dla cech dyskretnych z niewielką liczbą poziomów nie traktuję ich jak gładkich zależności funkcyjnych.
 
 #figure(
   image("./outputs/figures/tree_pdp.svg", width: 100%),
   caption: [Partial dependence dla najważniejszych cech i klasy phishingowej.],
 )
 
-Nie użyto SHAP w głównej analizie. Dla tego zbioru liczba cech jest mała, a ważność cech, permutation importance, macierze pomyłek i PDP dają wystarczającą interpretację bez dokładania kolejnego narzędzia.
+Nie użyłem SHAP w głównej analizie. Dla tego zbioru liczba cech jest mała, a ważność cech, permutation importance, macierze pomyłek i PDP dają wystarczającą interpretację bez dokładania kolejnego narzędzia.
 
 == Podsumowanie
 
