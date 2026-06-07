@@ -23,7 +23,6 @@ report = ["typst"]
 dev = [
     "pandas-stubs",
     "ruff",
-    "scikit-learn-stubs>=0.0.3",
     "scipy-stubs",
 ]
 

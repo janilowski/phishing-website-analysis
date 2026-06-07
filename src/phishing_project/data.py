@@ -1,9 +1,6 @@
 """Data loading and validation for the Website Phishing dataset."""
 
-from __future__ import annotations
-
 from pathlib import Path
-from typing import cast
 
 import pandas as pd
 from scipy.io import arff
@@ -79,7 +76,7 @@ def validate_dataset(data: pd.DataFrame) -> None:
         invalid = ~data[column].isin(list(ALLOWED_VALUES[column]))
         if invalid.any():
             row_index = invalid.to_numpy().argmax() + 1
-            value = int(cast(int, data.loc[invalid, column].iloc[0]))
+            value = int(data.loc[invalid, column].iloc[0])
             raise ValueError(f"Invalid value {value!r} in row {row_index}, column {column!r}.")
 
 
@@ -91,7 +88,7 @@ def dataset_summary(data: pd.DataFrame) -> pd.DataFrame:
             {"metric": "observations", "value": len(data)},
             {"metric": "features", "value": len(FEATURE_COLUMNS)},
             {"metric": "target", "value": TARGET_COLUMN},
-            {"metric": "missing_values", "value": int(cast(int, data.isna().sum().sum()))},
+            {"metric": "missing_values", "value": int(data.isna().sum().sum())},
         ]
     )
 

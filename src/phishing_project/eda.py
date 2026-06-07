@@ -1,9 +1,5 @@
 """Exploratory data analysis helpers."""
 
-from __future__ import annotations
-
-from typing import cast
-
 import pandas as pd
 from scipy.stats import chi2_contingency
 from scipy.stats.contingency import association
@@ -21,10 +17,12 @@ def feature_class_counts(data: pd.DataFrame) -> pd.DataFrame:
             columns=class_values,
             fill_value=0,
         )
-        table = cast(
-            pd.Series,
-            counts.rename_axis(index="feature_value", columns="class_value").stack(),
-        ).rename("count").reset_index()
+        table = (
+            counts.rename_axis(index="feature_value", columns="class_value")
+            .stack()  # type: ignore[call-overload]
+            .rename("count")
+            .reset_index()
+        )
         table.insert(0, "feature", feature)
         table.insert(
             3,
