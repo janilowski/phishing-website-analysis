@@ -7,11 +7,9 @@ from pathlib import Path
 import pandas as pd
 from scipy.io import arff
 
-COLUMN_RENAMES = {"popUpWidnow": "popUpWindow"}
-
-RAW_FEATURE_COLUMNS = [
+FEATURE_COLUMNS = [
     "SFH",
-    "popUpWidnow",
+    "popUpWindow",
     "SSLfinal_State",
     "Request_URL",
     "URL_of_Anchor",
@@ -20,8 +18,6 @@ RAW_FEATURE_COLUMNS = [
     "age_of_domain",
     "having_IP_Address",
 ]
-
-FEATURE_COLUMNS = [COLUMN_RENAMES.get(column, column) for column in RAW_FEATURE_COLUMNS]
 
 TARGET_COLUMN = "Result"
 
@@ -49,13 +45,13 @@ def load_dataset(path: str | Path = "PhishingData.arff") -> pd.DataFrame:
     """Load the local ARFF file and validate the expected project schema."""
 
     raw_data, metadata = arff.loadarff(Path(path))
-    expected_raw_columns = RAW_FEATURE_COLUMNS + [TARGET_COLUMN]
-    if metadata.names() != expected_raw_columns:
+    expected_columns = FEATURE_COLUMNS + [TARGET_COLUMN]
+    if metadata.names() != expected_columns:
         raise ValueError(
-            f"Unexpected ARFF columns: {metadata.names()}. Expected: {expected_raw_columns}."
+            f"Unexpected ARFF columns: {metadata.names()}. Expected: {expected_columns}."
         )
 
-    data = pd.DataFrame(raw_data).rename(columns=COLUMN_RENAMES)
+    data = pd.DataFrame(raw_data)
     if data.isna().any().any():
         raise ValueError("The dataset contains missing values.")
 
