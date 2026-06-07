@@ -17,16 +17,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def main() -> None:
-    dataset = load_dataset(PROJECT_ROOT / "PhishingData.arff")
+    data = load_dataset(PROJECT_ROOT / "PhishingData.arff")
 
-    write_csv(PROJECT_ROOT / "outputs/tables/dataset_summary.csv", dataset_summary(dataset))
-    write_csv(PROJECT_ROOT / "outputs/tables/class_counts.csv", class_counts(dataset))
+    write_csv(PROJECT_ROOT / "outputs/tables/dataset_summary.csv", dataset_summary(data))
+    write_csv(PROJECT_ROOT / "outputs/tables/class_counts.csv", class_counts(data))
     write_csv(
         PROJECT_ROOT / "outputs/tables/feature_value_counts.csv",
-        feature_value_counts(dataset),
+        feature_value_counts(data),
     )
 
-    print(f"Loaded {len(dataset.rows)} rows and {len(dataset.columns) - 1} features.")
+    print(f"Loaded {len(data)} rows and {len(data.columns) - 1} features.")
     print("Wrote outputs/tables/dataset_summary.csv")
     print("Wrote outputs/tables/class_counts.csv")
     print("Wrote outputs/tables/feature_value_counts.csv")

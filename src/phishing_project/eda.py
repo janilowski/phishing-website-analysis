@@ -2,40 +2,42 @@
 
 from __future__ import annotations
 
-from collections import Counter
-
 import pandas as pd
 from scipy.stats import chi2_contingency
 from scipy.stats.contingency import association
 
-from phishing_project.data import CLASS_LABELS, FEATURE_COLUMNS, TARGET_COLUMN, Dataset
+from phishing_project.data import CLASS_LABELS, FEATURE_COLUMNS, TARGET_COLUMN
 
 
-def feature_class_counts(dataset: Dataset) -> list[dict[str, str | int]]:
+def feature_class_counts(data: pd.DataFrame) -> pd.DataFrame:
     """Count feature values within each target class."""
 
-    rows: list[dict[str, str | int]] = []
+    tables = []
+    class_values = sorted(CLASS_LABELS)
     for feature in FEATURE_COLUMNS:
-        counts = Counter((row[feature], row[TARGET_COLUMN]) for row in dataset.rows)
-        feature_values = sorted({row[feature] for row in dataset.rows})
-        for feature_value in feature_values:
-            for class_value in sorted(CLASS_LABELS):
-                rows.append(
-                    {
-                        "feature": feature,
-                        "feature_value": feature_value,
-                        "class_value": class_value,
-                        "class_name": CLASS_LABELS[class_value],
-                        "count": counts[(feature_value, class_value)],
-                    }
-                )
-    return rows
+        counts = pd.crosstab(data[feature], data[TARGET_COLUMN]).reindex(
+            columns=class_values,
+            fill_value=0,
+        )
+        table = (
+            counts.rename_axis(index="feature_value", columns="class_value")
+            .stack()
+            .rename("count")
+            .reset_index()
+        )
+        table.insert(0, "feature", feature)
+        table.insert(
+            3,
+            "class_name",
+            table["class_value"].map(CLASS_LABELS),
+        )
+        tables.append(table)
+    return pd.concat(tables, ignore_index=True)
 
 
-def feature_target_association(dataset: Dataset) -> list[dict[str, str | float | int]]:
+def feature_target_association(data: pd.DataFrame) -> pd.DataFrame:
     """Compute chi-square statistic and Cramer's V for each feature vs target."""
 
-    data = pd.DataFrame(dataset.rows)
     rows: list[dict[str, str | float | int]] = []
     for feature in FEATURE_COLUMNS:
         table = pd.crosstab(data[feature], data[TARGET_COLUMN])
@@ -51,13 +53,12 @@ def feature_target_association(dataset: Dataset) -> list[dict[str, str | float |
             }
         )
 
-    return sorted(rows, key=lambda row: float(row["cramers_v"]), reverse=True)
+    return pd.DataFrame(rows).sort_values("cramers_v", ascending=False, ignore_index=True)
 
 
-def feature_association_matrix(dataset: Dataset) -> list[dict[str, str | float]]:
+def feature_association_matrix(data: pd.DataFrame) -> pd.DataFrame:
     """Compute a Cramer's V matrix between all feature pairs."""
 
-    data = pd.DataFrame(dataset.rows)
     rows: list[dict[str, str | float]] = []
     for feature_a in FEATURE_COLUMNS:
         for feature_b in FEATURE_COLUMNS:
@@ -70,4 +71,4 @@ def feature_association_matrix(dataset: Dataset) -> list[dict[str, str | float]]
                     "cramers_v": round(cramer_v, 6),
                 }
             )
-    return rows
+    return pd.DataFrame(rows)

@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import csv
-from collections import Counter
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
+import pandas as pd
 from scipy.io import arff
+
+COLUMN_RENAMES = {"popUpWidnow": "popUpWindow"}
 
 RAW_FEATURE_COLUMNS = [
     "SFH",
@@ -22,17 +21,7 @@ RAW_FEATURE_COLUMNS = [
     "having_IP_Address",
 ]
 
-FEATURE_COLUMNS = [
-    "SFH",
-    "popUpWindow",
-    "SSLfinal_State",
-    "Request_URL",
-    "URL_of_Anchor",
-    "web_traffic",
-    "URL_Length",
-    "age_of_domain",
-    "having_IP_Address",
-]
+FEATURE_COLUMNS = [COLUMN_RENAMES.get(column, column) for column in RAW_FEATURE_COLUMNS]
 
 TARGET_COLUMN = "Result"
 
@@ -56,107 +45,95 @@ ALLOWED_VALUES = {
 }
 
 
-@dataclass(frozen=True)
-class Dataset:
-    """Parsed ARFF data with normalized column names."""
-
-    rows: list[dict[str, int]]
-    raw_columns: list[str]
-    columns: list[str]
-
-
-def load_dataset(path: str | Path = "PhishingData.arff") -> Dataset:
+def load_dataset(path: str | Path = "PhishingData.arff") -> pd.DataFrame:
     """Load the local ARFF file and validate the expected project schema."""
 
     raw_data, metadata = arff.loadarff(Path(path))
-    raw_columns = metadata.names()
-    columns = [_normalize_column_name(column) for column in raw_columns]
-
-    rows = [
-        dict(zip(columns, (int(value) for value in raw_row), strict=True)) for raw_row in raw_data
-    ]
-    dataset = Dataset(rows=rows, raw_columns=raw_columns, columns=columns)
-    validate_dataset(dataset)
-    return dataset
-
-
-def validate_dataset(dataset: Dataset) -> None:
-    """Raise a ValueError if the dataset does not match the expected schema."""
-
     expected_raw_columns = RAW_FEATURE_COLUMNS + [TARGET_COLUMN]
-    expected_columns = FEATURE_COLUMNS + [TARGET_COLUMN]
-
-    if dataset.raw_columns != expected_raw_columns:
+    if metadata.names() != expected_raw_columns:
         raise ValueError(
-            f"Unexpected ARFF columns: {dataset.raw_columns}. Expected: {expected_raw_columns}."
+            f"Unexpected ARFF columns: {metadata.names()}. Expected: {expected_raw_columns}."
         )
 
-    if dataset.columns != expected_columns:
-        raise ValueError(f"Unexpected normalized columns: {dataset.columns}.")
+    data = pd.DataFrame(raw_data).rename(columns=COLUMN_RENAMES)
+    if data.isna().any().any():
+        raise ValueError("The dataset contains missing values.")
 
-    if len(dataset.rows) != 1353:
-        raise ValueError(f"Unexpected row count: {len(dataset.rows)}. Expected: 1353.")
-
-    for row_index, row in enumerate(dataset.rows, start=1):
-        for column in expected_columns:
-            value = row[column]
-            if value not in ALLOWED_VALUES[column]:
-                raise ValueError(f"Invalid value {value!r} in row {row_index}, column {column!r}.")
+    data = data.astype(int)
+    validate_dataset(data)
+    return data
 
 
-def dataset_summary(dataset: Dataset) -> list[dict[str, str | int]]:
+def validate_dataset(data: pd.DataFrame) -> None:
+    """Raise a ValueError if the dataset does not match the expected schema."""
+
+    expected_columns = FEATURE_COLUMNS + [TARGET_COLUMN]
+
+    if data.columns.tolist() != expected_columns:
+        raise ValueError(f"Unexpected normalized columns: {data.columns.tolist()}.")
+
+    if len(data) != 1353:
+        raise ValueError(f"Unexpected row count: {len(data)}. Expected: 1353.")
+
+    if data.isna().any().any():
+        raise ValueError("The dataset contains missing values.")
+
+    for column in expected_columns:
+        invalid = ~data[column].isin(ALLOWED_VALUES[column])
+        if invalid.any():
+            row_index = int(invalid.reset_index(drop=True).idxmax()) + 1
+            value = data.loc[invalid, column].iloc[0]
+            if hasattr(value, "item"):
+                value = value.item()
+            raise ValueError(f"Invalid value {value!r} in row {row_index}, column {column!r}.")
+
+
+def dataset_summary(data: pd.DataFrame) -> pd.DataFrame:
     """Return compact summary rows suitable for CSV export."""
 
-    missing_values = sum(value is None for row in dataset.rows for value in row.values())
-    return [
-        {"metric": "observations", "value": len(dataset.rows)},
-        {"metric": "features", "value": len(FEATURE_COLUMNS)},
-        {"metric": "target", "value": TARGET_COLUMN},
-        {"metric": "missing_values", "value": missing_values},
-    ]
+    return pd.DataFrame(
+        [
+            {"metric": "observations", "value": len(data)},
+            {"metric": "features", "value": len(FEATURE_COLUMNS)},
+            {"metric": "target", "value": TARGET_COLUMN},
+            {"metric": "missing_values", "value": int(data.isna().sum().sum())},
+        ]
+    )
 
 
-def class_counts(dataset: Dataset) -> list[dict[str, str | int]]:
-    counts = Counter(row[TARGET_COLUMN] for row in dataset.rows)
-    return [
+def class_counts(data: pd.DataFrame) -> pd.DataFrame:
+    labels = sorted(CLASS_LABELS)
+    counts = data[TARGET_COLUMN].value_counts().reindex(labels, fill_value=0)
+    return pd.DataFrame(
         {
-            "class_value": class_value,
-            "class_name": CLASS_LABELS[class_value],
-            "count": counts[class_value],
+            "class_value": labels,
+            "class_name": [CLASS_LABELS[value] for value in labels],
+            "count": counts.to_numpy(),
         }
-        for class_value in sorted(CLASS_LABELS)
-    ]
+    )
 
 
-def feature_value_counts(dataset: Dataset) -> list[dict[str, str | int]]:
-    rows: list[dict[str, str | int]] = []
+def feature_value_counts(data: pd.DataFrame) -> pd.DataFrame:
+    tables = []
     for column in FEATURE_COLUMNS + [TARGET_COLUMN]:
-        counts = Counter(row[column] for row in dataset.rows)
-        for value in sorted(ALLOWED_VALUES[column]):
-            rows.append(
+        values = sorted(ALLOWED_VALUES[column])
+        counts = data[column].value_counts().reindex(values, fill_value=0)
+        tables.append(
+            pd.DataFrame(
                 {
                     "column": column,
-                    "value": value,
-                    "count": counts[value],
+                    "value": values,
+                    "count": counts.to_numpy(),
                 }
             )
-    return rows
+        )
+    return pd.concat(tables, ignore_index=True)
 
 
-def write_csv(path: str | Path, rows: Iterable[dict[str, object]]) -> None:
-    rows = list(rows)
-    if not rows:
+def write_csv(path: str | Path, data: pd.DataFrame) -> None:
+    if data.empty:
         raise ValueError("Cannot write an empty CSV file without field names.")
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as output:
-        writer = csv.DictWriter(output, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def _normalize_column_name(column: str) -> str:
-    if column == "popUpWidnow":
-        return "popUpWindow"
-    return column
+    data.to_csv(path, index=False, lineterminator="\r\n")

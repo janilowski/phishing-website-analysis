@@ -10,11 +10,11 @@ import pandas as pd
 import seaborn as sns
 from sklearn.inspection import PartialDependenceDisplay, permutation_importance
 
-from phishing_project.data import FEATURE_COLUMNS, write_csv
+from phishing_project.data import FEATURE_COLUMNS, load_dataset, write_csv
 from phishing_project.evaluation import evaluate_holdout
 from phishing_project.modeling import first_stage_models, tree_models
 from phishing_project.plots import CV_METRICS, plot_confusion_matrix, plot_model_comparison
-from phishing_project.preprocessing import RANDOM_STATE, load_dataframe, make_split
+from phishing_project.preprocessing import RANDOM_STATE, make_split
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TABLES = PROJECT_ROOT / "outputs/tables"
@@ -33,16 +33,22 @@ def main() -> None:
         ascending=False,
     )
 
-    write_csv(TABLES / "model_cv_results.csv", cv.to_dict("records"))
+    write_csv(TABLES / "model_cv_results.csv", cv)
 
     best_model_name = str(cv.iloc[0]["model"])
     models = {**first_stage_models(), **tree_models()}
-    split = make_split(load_dataframe(PROJECT_ROOT / "PhishingData.arff"))
+    split = make_split(load_dataset(PROJECT_ROOT / "PhishingData.arff"))
     holdout = evaluate_holdout(best_model_name, models[best_model_name], split)
 
-    write_csv(TABLES / "model_test_results.csv", holdout.metric_rows)
-    write_csv(TABLES / "best_model_classification_report.csv", holdout.classification_rows)
-    write_csv(TABLES / "best_model_confusion_matrix.csv", holdout.confusion_rows)
+    write_csv(TABLES / "model_test_results.csv", pd.DataFrame(holdout.metric_rows))
+    write_csv(
+        TABLES / "best_model_classification_report.csv",
+        pd.DataFrame(holdout.classification_rows),
+    )
+    write_csv(
+        TABLES / "best_model_confusion_matrix.csv",
+        pd.DataFrame(holdout.confusion_rows),
+    )
 
     plot_model_comparison(
         cv,
@@ -65,8 +71,11 @@ def main() -> None:
             holdout.fitted_model,
             split,
         )
-        write_csv(TABLES / "tree_model_feature_importance.csv", importance_rows)
-        write_csv(TABLES / "tree_model_permutation_importance.csv", permutation_rows)
+        write_csv(TABLES / "tree_model_feature_importance.csv", pd.DataFrame(importance_rows))
+        write_csv(
+            TABLES / "tree_model_permutation_importance.csv",
+            pd.DataFrame(permutation_rows),
+        )
         plot_importance(importance_rows, "tree_feature_importance.svg", "Feature importance")
         plot_importance(
             permutation_rows,

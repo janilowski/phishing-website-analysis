@@ -22,12 +22,11 @@ def main() -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
     sns.set_theme(style="whitegrid")
 
-    dataset = load_dataset(PROJECT_ROOT / "PhishingData.arff")
-    df = pd.DataFrame(dataset.rows)
+    data = load_dataset(PROJECT_ROOT / "PhishingData.arff")
 
-    plot_class_balance(df)
-    plot_feature_distributions(df)
-    plot_association_heatmap(dataset)
+    plot_class_balance(data)
+    plot_feature_distributions(data)
+    plot_association_heatmap(data)
     print("Wrote EDA figures to outputs/figures")
 
 
@@ -70,8 +69,8 @@ def plot_feature_distributions(df: pd.DataFrame) -> None:
     save("feature_distributions_by_class.svg")
 
 
-def plot_association_heatmap(dataset) -> None:
-    matrix = pd.DataFrame(feature_association_matrix(dataset)).pivot(
+def plot_association_heatmap(data: pd.DataFrame) -> None:
+    matrix = feature_association_matrix(data).pivot(
         index="feature_a",
         columns="feature_b",
         values="cramers_v",

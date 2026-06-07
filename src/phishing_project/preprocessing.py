@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
@@ -14,7 +13,6 @@ from phishing_project.data import (
     CLASS_LABELS,
     FEATURE_COLUMNS,
     TARGET_COLUMN,
-    load_dataset,
 )
 
 RANDOM_STATE = 42
@@ -27,11 +25,6 @@ class DataSplit:
     X_test: pd.DataFrame
     y_train: pd.Series
     y_test: pd.Series
-
-
-def load_dataframe(path: str | Path = "PhishingData.arff") -> pd.DataFrame:
-    return pd.DataFrame(load_dataset(path).rows)
-
 
 def make_split(
     df: pd.DataFrame, test_size: float = TEST_SIZE, random_state: int = RANDOM_STATE
@@ -66,7 +59,7 @@ def categorical_encoder() -> OrdinalEncoder:
     return OrdinalEncoder(categories=categories, dtype=int)
 
 
-def split_class_counts(split: DataSplit) -> list[dict[str, str | int]]:
+def split_class_counts(split: DataSplit) -> pd.DataFrame:
     rows: list[dict[str, str | int]] = []
     for subset, y in [("train", split.y_train), ("test", split.y_test)]:
         counts = y.value_counts().reindex(sorted(CLASS_LABELS), fill_value=0)
@@ -79,18 +72,21 @@ def split_class_counts(split: DataSplit) -> list[dict[str, str | int]]:
                     "count": int(count),
                 }
             )
-    return rows
+    return pd.DataFrame(rows)
 
 
-def preprocessing_summary(df: pd.DataFrame, split: DataSplit) -> list[dict[str, str | int | float]]:
+def preprocessing_summary(df: pd.DataFrame, split: DataSplit) -> pd.DataFrame:
     one_hot_shape = one_hot_encoder().fit_transform(split.X_train).shape
-    return [
-        {"metric": "random_state", "value": RANDOM_STATE},
-        {"metric": "test_size", "value": TEST_SIZE},
-        {"metric": "observations_total", "value": len(df)},
-        {"metric": "observations_train", "value": len(split.X_train)},
-        {"metric": "observations_test", "value": len(split.X_test)},
-        {"metric": "features_state_encoding", "value": len(FEATURE_COLUMNS)},
-        {"metric": "features_one_hot_encoding", "value": one_hot_shape[1]},
-        {"metric": "missing_values", "value": int(df.isna().sum().sum())},
-    ]
+    return pd.DataFrame(
+        [
+            {"metric": "random_state", "value": RANDOM_STATE},
+            {"metric": "test_size", "value": TEST_SIZE},
+            {"metric": "observations_total", "value": len(df)},
+            {"metric": "observations_train", "value": len(split.X_train)},
+            {"metric": "observations_test", "value": len(split.X_test)},
+            {"metric": "features_state_encoding", "value": len(FEATURE_COLUMNS)},
+            {"metric": "features_one_hot_encoding", "value": one_hot_shape[1]},
+            {"metric": "missing_values", "value": int(df.isna().sum().sum())},
+        ],
+        dtype=object,
+    )
