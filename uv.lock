@@ -535,7 +535,7 @@ wheels = [
 ]
 
 [[package]]
-name = "phishing-statistics-project"
+name = "phishing-website-analysis"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
