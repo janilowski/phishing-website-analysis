@@ -15,9 +15,7 @@ PYTHON_STEPS = [
     "02_eda_tables.py",
     "03_eda_figures.py",
     "04_preprocessing.py",
-    "05_first_models.py",
-    "06_tree_models.py",
-    "07_final_comparison.py",
+    "05_run_models.py",
 ]
 
 
