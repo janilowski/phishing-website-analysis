@@ -17,7 +17,7 @@ from sklearn.inspection import (
 )
 
 from phishing_project.data import FEATURE_COLUMNS, load_dataset, write_csv
-from phishing_project.evaluation import cross_validation_rows, evaluate_holdout
+from phishing_project.evaluation import cross_validation_results, evaluate_holdout
 from phishing_project.modeling import first_stage_models, tree_models
 from phishing_project.plots import CV_METRICS, plot_confusion_matrix, plot_model_comparison
 from phishing_project.preprocessing import RANDOM_STATE, DataSplit, make_split
@@ -53,8 +53,8 @@ def main() -> None:
     first_models = first_stage_models()
     trees = tree_models()
 
-    first_cv = pd.DataFrame(cross_validation_rows(first_models, split))
-    tree_cv = pd.DataFrame(cross_validation_rows(trees, split))
+    first_cv = cross_validation_results(first_models, split)
+    tree_cv = cross_validation_results(trees, split)
     cv = pd.concat([first_cv, tree_cv], ignore_index=True).sort_values(
         SORT_COLUMNS,
         ascending=False,
@@ -68,17 +68,17 @@ def main() -> None:
     models = {**first_models, **trees}
     holdout = evaluate_holdout(best_model_name, models[best_model_name], split)
 
-    write_csv(TABLES / "model_test_results.csv", pd.DataFrame(holdout.metric_rows))
+    write_csv(TABLES / "model_test_results.csv", holdout.metrics)
     write_csv(
         TABLES / "best_model_classification_report.csv",
-        pd.DataFrame(holdout.classification_rows),
+        holdout.classification_report,
     )
     write_csv(
         TABLES / "best_model_confusion_matrix.csv",
-        pd.DataFrame(holdout.confusion_rows),
+        holdout.confusion_matrix,
     )
     plot_confusion_matrix(
-        holdout.confusion_rows,
+        holdout.confusion_matrix,
         best_model_name,
         FIGURES / "best_model_confusion_matrix.svg",
     )

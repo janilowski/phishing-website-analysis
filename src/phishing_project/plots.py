@@ -6,7 +6,6 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import seaborn as sns
 from sklearn.metrics import ConfusionMatrixDisplay
@@ -43,20 +42,16 @@ def plot_model_comparison(
 
 
 def plot_confusion_matrix(
-    rows: Iterable[dict[str, object]],
+    rows: pd.DataFrame,
     model_name: str,
     output_path: str | Path,
 ) -> None:
     """Plot a confusion matrix exported by the evaluation module."""
 
-    counts = {
-        (str(row["true_class"]), str(row["predicted_class"])): int(row["count"]) for row in rows
-    }
-    matrix = np.array(
-        [
-            [counts[(true_class, predicted_class)] for predicted_class in CLASS_ORDER]
-            for true_class in CLASS_ORDER
-        ]
+    matrix = (
+        rows.pivot(index="true_class", columns="predicted_class", values="count")
+        .loc[CLASS_ORDER, CLASS_ORDER]
+        .to_numpy()
     )
 
     display = ConfusionMatrixDisplay(confusion_matrix=matrix, display_labels=CLASS_ORDER)

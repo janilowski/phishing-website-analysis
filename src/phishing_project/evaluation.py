@@ -42,14 +42,12 @@ class Classifier(Protocol):
 @dataclass(frozen=True)
 class HoldoutEvaluation:
     fitted_model: object
-    metric_rows: list[dict[str, object]]
-    classification_rows: list[dict[str, object]]
-    confusion_rows: list[dict[str, object]]
+    metrics: pd.DataFrame
+    classification_report: pd.DataFrame
+    confusion_matrix: pd.DataFrame
 
 
-def cross_validation_rows(
-    models: Mapping[str, object], split: DataSplit
-) -> list[dict[str, object]]:
+def cross_validation_results(models: Mapping[str, object], split: DataSplit) -> pd.DataFrame:
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
     rows: list[dict[str, object]] = []
     for name, estimator in models.items():
@@ -72,14 +70,10 @@ def cross_validation_rows(
             row[f"{metric}_mean"] = round(cast(float, values.mean()), 6)
             row[f"{metric}_std"] = round(cast(float, values.std()), 6)
         rows.append(row)
-    return sorted(
-        rows,
-        key=lambda row: (
-            cast(float, row["macro_f1_mean"]),
-            cast(float, row["balanced_accuracy_mean"]),
-            cast(float, row["accuracy_mean"]),
-        ),
-        reverse=True,
+    return pd.DataFrame(rows).sort_values(
+        ["macro_f1_mean", "balanced_accuracy_mean", "accuracy_mean"],
+        ascending=False,
+        ignore_index=True,
     )
 
 
@@ -93,14 +87,20 @@ def evaluate_holdout(
     )
     prediction = fitted.predict(split.X_test)
 
-    metric_rows: list[dict[str, object]] = [
-        {
-            "model": model_name,
-            "accuracy": round(accuracy_score(split.y_test, prediction), 6),
-            "balanced_accuracy": round(balanced_accuracy_score(split.y_test, prediction), 6),
-            "macro_f1": round(float(f1_score(split.y_test, prediction, average="macro")), 6),
-        }
-    ]
+    metrics = pd.DataFrame(
+        [
+            {
+                "model": model_name,
+                "accuracy": round(accuracy_score(split.y_test, prediction), 6),
+                "balanced_accuracy": round(
+                    balanced_accuracy_score(split.y_test, prediction), 6
+                ),
+                "macro_f1": round(
+                    float(f1_score(split.y_test, prediction, average="macro")), 6
+                ),
+            }
+        ]
+    )
 
     report = cast(
         dict[str, float | dict[str, float]],
@@ -116,36 +116,34 @@ def evaluate_holdout(
             ),
         ),
     )
-    classification_rows: list[dict[str, object]] = [
-        {
-            "model": model_name,
-            "class": label,
-            "precision": round(float(metrics["precision"]), 6),
-            "recall": round(float(metrics["recall"]), 6),
-            "f1_score": round(float(metrics["f1-score"]), 6),
-            "support": int(metrics["support"]),
-        }
-        for label, metrics in report.items()
-        if isinstance(metrics, dict)
-    ]
+    report_frame = pd.DataFrame(report).T.drop(index="accuracy")
+    classification = (
+        report_frame.rename_axis("class")
+        .reset_index()
+        .rename(columns={"f1-score": "f1_score"})
+    )
+    classification.insert(0, "model", model_name)
+    metric_columns = ["precision", "recall", "f1_score"]
+    classification[metric_columns] = classification[metric_columns].round(6)
+    classification["support"] = classification["support"].astype(int)
 
     labels = sorted(CLASS_LABELS)
+    class_names = [CLASS_LABELS[label] for label in labels]
     matrix = confusion_matrix(split.y_test, prediction, labels=labels)
-    confusion_rows: list[dict[str, object]] = []
-    for i, true_label in enumerate(labels):
-        for j, predicted_label in enumerate(labels):
-            confusion_rows.append(
-                {
-                    "model": model_name,
-                    "true_class": CLASS_LABELS[true_label],
-                    "predicted_class": CLASS_LABELS[predicted_label],
-                    "count": int(cast(int, matrix[i, j])),
-                }
-            )
+    confusion = pd.DataFrame(
+        {
+            "model": model_name,
+            "true_class": [
+                true_class for true_class in class_names for _ in class_names
+            ],
+            "predicted_class": class_names * len(class_names),
+            "count": matrix.ravel(),
+        }
+    )
 
     return HoldoutEvaluation(
         fitted_model=fitted,
-        metric_rows=metric_rows,
-        classification_rows=classification_rows,
-        confusion_rows=confusion_rows,
+        metrics=metrics,
+        classification_report=classification,
+        confusion_matrix=confusion,
     )
