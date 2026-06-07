@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split  # pyright: ignore[reportUnknownVariableType]
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
 
 from phishing_project.data import (
@@ -31,12 +32,18 @@ def make_split(
 ) -> DataSplit:
     X = df[FEATURE_COLUMNS]
     y = df[TARGET_COLUMN]
-    X_train, X_test, y_train, y_test = train_test_split(
-        X,
-        y,
-        test_size=test_size,
-        random_state=random_state,
-        stratify=y,
+    X_train, X_test, y_train, y_test = cast(
+        tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series],
+        cast(
+            object,
+            train_test_split(
+                X,
+                y,
+                test_size=test_size,
+                random_state=random_state,
+                stratify=y,
+            ),
+        ),
     )
     return DataSplit(X_train=X_train, X_test=X_test, y_train=y_train, y_test=y_test)
 
@@ -64,11 +71,12 @@ def split_class_counts(split: DataSplit) -> pd.DataFrame:
     for subset, y in [("train", split.y_train), ("test", split.y_test)]:
         counts = y.value_counts().reindex(sorted(CLASS_LABELS), fill_value=0)
         for class_value, count in counts.items():
+            class_value = int(cast(int, class_value))
             rows.append(
                 {
                     "subset": subset,
-                    "class_value": int(class_value),
-                    "class_name": CLASS_LABELS[int(class_value)],
+                    "class_value": class_value,
+                    "class_name": CLASS_LABELS[class_value],
                     "count": int(count),
                 }
             )
@@ -76,7 +84,9 @@ def split_class_counts(split: DataSplit) -> pd.DataFrame:
 
 
 def preprocessing_summary(df: pd.DataFrame, split: DataSplit) -> pd.DataFrame:
-    one_hot_shape = one_hot_encoder().fit_transform(split.X_train).shape
+    one_hot_shape = one_hot_encoder().fit_transform(  # pyright: ignore[reportUnknownMemberType]
+        split.X_train
+    ).shape
     return pd.DataFrame(
         [
             {"metric": "random_state", "value": RANDOM_STATE},
@@ -86,7 +96,7 @@ def preprocessing_summary(df: pd.DataFrame, split: DataSplit) -> pd.DataFrame:
             {"metric": "observations_test", "value": len(split.X_test)},
             {"metric": "features_state_encoding", "value": len(FEATURE_COLUMNS)},
             {"metric": "features_one_hot_encoding", "value": one_hot_shape[1]},
-            {"metric": "missing_values", "value": int(df.isna().sum().sum())},
+            {"metric": "missing_values", "value": int(cast(int, df.isna().sum().sum()))},
         ],
         dtype=object,
     )

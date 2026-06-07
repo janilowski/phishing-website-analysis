@@ -3,23 +3,49 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
+from typing import NotRequired, Protocol, TypedDict, cast
 
 import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
-from sklearn.inspection import PartialDependenceDisplay, permutation_importance
+from sklearn.base import BaseEstimator
+from sklearn.inspection import (
+    PartialDependenceDisplay,
+    permutation_importance,  # pyright: ignore[reportUnknownVariableType]
+)
 
 from phishing_project.data import FEATURE_COLUMNS, load_dataset, write_csv
 from phishing_project.evaluation import cross_validation_rows, evaluate_holdout
 from phishing_project.modeling import first_stage_models, tree_models
 from phishing_project.plots import CV_METRICS, plot_confusion_matrix, plot_model_comparison
-from phishing_project.preprocessing import RANDOM_STATE, make_split
+from phishing_project.preprocessing import RANDOM_STATE, DataSplit, make_split
+
+# Plotting APIs intentionally return artists, and their third-party stubs expose
+# partially unknown **kwargs.
+# pyright: reportUnknownMemberType=false, reportUnusedCallResult=false
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TABLES = PROJECT_ROOT / "outputs/tables"
 FIGURES = PROJECT_ROOT / "outputs/figures"
 SORT_COLUMNS = ["macro_f1_mean", "balanced_accuracy_mean", "accuracy_mean"]
+
+
+class ImportanceRow(TypedDict):
+    model: str
+    feature: str
+    importance: float
+    importance_std: NotRequired[float]
+
+
+class FeatureImportanceModel(Protocol):
+    feature_importances_: Sequence[float]
+
+
+class PermutationResult(Protocol):
+    importances_mean: Sequence[float]
+    importances_std: Sequence[float]
 
 
 def main() -> None:
@@ -38,7 +64,7 @@ def main() -> None:
     write_csv(TABLES / "model_cv_results.csv", cv)
     plot_cv_comparisons(first_cv, tree_cv, cv)
 
-    best_model_name = str(cv.iloc[0]["model"])
+    best_model_name = cast(str, cv.iloc[0]["model"])
     models = {**first_models, **trees}
     holdout = evaluate_holdout(best_model_name, models[best_model_name], split)
 
@@ -58,7 +84,9 @@ def main() -> None:
     )
 
     if hasattr(holdout.fitted_model, "feature_importances_"):
-        export_tree_interpretability(best_model_name, holdout.fitted_model, split)
+        export_tree_interpretability(
+            best_model_name, cast(BaseEstimator, holdout.fitted_model), split
+        )
 
     print(f"Best first-stage model by cross-validation macro F1: {first_cv.iloc[0]['model']}")
     print(f"Best tree model by cross-validation macro F1: {tree_cv.iloc[0]['model']}")
@@ -96,7 +124,9 @@ def plot_cv_comparisons(
     )
 
 
-def export_tree_interpretability(model_name: str, fitted, split) -> None:
+def export_tree_interpretability(
+    model_name: str, fitted: BaseEstimator, split: DataSplit
+) -> None:
     importance_rows = feature_importance_rows(model_name, fitted)
     permutation_rows = permutation_importance_rows(model_name, fitted, split)
 
@@ -118,8 +148,10 @@ def export_tree_interpretability(model_name: str, fitted, split) -> None:
     )
 
 
-def feature_importance_rows(model_name: str, fitted) -> list[dict[str, object]]:
-    rows = [
+def feature_importance_rows(
+    model_name: str, fitted: BaseEstimator
+) -> list[ImportanceRow]:
+    rows: list[ImportanceRow] = [
         {
             "model": model_name,
             "feature": feature,
@@ -127,23 +159,31 @@ def feature_importance_rows(model_name: str, fitted) -> list[dict[str, object]]:
         }
         for feature, importance in zip(
             FEATURE_COLUMNS,
-            fitted.feature_importances_,
+            cast(FeatureImportanceModel, cast(object, fitted)).feature_importances_,
             strict=True,
         )
     ]
     return sorted(rows, key=lambda row: float(row["importance"]), reverse=True)
 
 
-def permutation_importance_rows(model_name: str, fitted, split) -> list[dict[str, object]]:
-    result = permutation_importance(
-        fitted,
-        split.X_test,
-        split.y_test,
-        scoring="f1_macro",
-        n_repeats=30,
-        random_state=RANDOM_STATE,
+def permutation_importance_rows(
+    model_name: str, fitted: BaseEstimator, split: DataSplit
+) -> list[ImportanceRow]:
+    result = cast(
+        PermutationResult,
+        cast(
+            object,
+            permutation_importance(
+                fitted,
+                split.X_test,
+                split.y_test,
+                scoring="f1_macro",
+                n_repeats=30,
+                random_state=RANDOM_STATE,
+            ),
+        ),
     )
-    rows = [
+    rows: list[ImportanceRow] = [
         {
             "model": model_name,
             "feature": feature,
@@ -160,7 +200,7 @@ def permutation_importance_rows(model_name: str, fitted, split) -> list[dict[str
     return sorted(rows, key=lambda row: float(row["importance"]), reverse=True)
 
 
-def plot_importance(rows: list[dict[str, object]], filename: str, title: str) -> None:
+def plot_importance(rows: list[ImportanceRow], filename: str, title: str) -> None:
     data = pd.DataFrame(rows).head(9)
     plt.figure(figsize=(8, 4.5))
     sns.barplot(data=data, y="feature", x="importance")
@@ -172,7 +212,9 @@ def plot_importance(rows: list[dict[str, object]], filename: str, title: str) ->
     plt.close()
 
 
-def plot_partial_dependence(fitted, features: list[str], split) -> None:
+def plot_partial_dependence(
+    fitted: BaseEstimator, features: list[str], split: DataSplit
+) -> None:
     PartialDependenceDisplay.from_estimator(
         fitted,
         split.X_train.astype(float),

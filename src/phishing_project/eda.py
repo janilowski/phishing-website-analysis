@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import pandas as pd
 from scipy.stats import chi2_contingency
 from scipy.stats.contingency import association
@@ -12,19 +14,17 @@ from phishing_project.data import CLASS_LABELS, FEATURE_COLUMNS, TARGET_COLUMN
 def feature_class_counts(data: pd.DataFrame) -> pd.DataFrame:
     """Count feature values within each target class."""
 
-    tables = []
+    tables: list[pd.DataFrame] = []
     class_values = sorted(CLASS_LABELS)
     for feature in FEATURE_COLUMNS:
         counts = pd.crosstab(data[feature], data[TARGET_COLUMN]).reindex(
             columns=class_values,
             fill_value=0,
         )
-        table = (
-            counts.rename_axis(index="feature_value", columns="class_value")
-            .stack()
-            .rename("count")
-            .reset_index()
-        )
+        table = cast(
+            pd.Series,
+            counts.rename_axis(index="feature_value", columns="class_value").stack(),
+        ).rename("count").reset_index()
         table.insert(0, "feature", feature)
         table.insert(
             3,

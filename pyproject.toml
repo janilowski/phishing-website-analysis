@@ -20,7 +20,12 @@ dependencies = [
 report = ["typst"]
 
 [dependency-groups]
-dev = ["pandas-stubs", "ruff", "scipy-stubs"]
+dev = [
+    "pandas-stubs",
+    "ruff",
+    "scikit-learn-stubs>=0.0.3",
+    "scipy-stubs",
+]
 
 [tool.ruff]
 line-length = 100
