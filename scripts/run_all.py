@@ -39,7 +39,7 @@ def main() -> None:
 
 def run(command: list[str], environment: dict[str, str]) -> None:
     print(f"Running: {' '.join(command)}")
-    subprocess.run(command, cwd=PROJECT_ROOT, env=environment, check=True)
+    _ = subprocess.run(command, cwd=PROJECT_ROOT, env=environment, check=True)
 
 
 if __name__ == "__main__":

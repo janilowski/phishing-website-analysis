@@ -31,7 +31,12 @@ def main() -> None:
 
 
 def plot_class_balance(df: pd.DataFrame) -> None:
-    counts = df[TARGET_COLUMN].map(CLASS_NAMES_PL).value_counts().reindex(CLASS_NAMES_PL.values())
+    counts = (
+        df[TARGET_COLUMN]
+        .map(CLASS_NAMES_PL)
+        .value_counts()
+        .reindex(list(CLASS_NAMES_PL.values()))
+    )
     ax = counts.plot(kind="bar", color=[PALETTE[k] for k in sorted(PALETTE)], rot=0, figsize=(7, 4))
     ax.set_title("Liczebnosc klas")
     ax.set_xlabel("Klasa")
