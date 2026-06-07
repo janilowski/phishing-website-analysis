@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pandas as pd
 from scipy.io import arff
@@ -75,12 +76,10 @@ def validate_dataset(data: pd.DataFrame) -> None:
         raise ValueError("The dataset contains missing values.")
 
     for column in expected_columns:
-        invalid = ~data[column].isin(ALLOWED_VALUES[column])
+        invalid = ~data[column].isin(list(ALLOWED_VALUES[column]))
         if invalid.any():
-            row_index = int(invalid.reset_index(drop=True).idxmax()) + 1
-            value = data.loc[invalid, column].iloc[0]
-            if hasattr(value, "item"):
-                value = value.item()
+            row_index = invalid.to_numpy().argmax() + 1
+            value = int(cast(int, data.loc[invalid, column].iloc[0]))
             raise ValueError(f"Invalid value {value!r} in row {row_index}, column {column!r}.")
 
 
@@ -92,7 +91,7 @@ def dataset_summary(data: pd.DataFrame) -> pd.DataFrame:
             {"metric": "observations", "value": len(data)},
             {"metric": "features", "value": len(FEATURE_COLUMNS)},
             {"metric": "target", "value": TARGET_COLUMN},
-            {"metric": "missing_values", "value": int(data.isna().sum().sum())},
+            {"metric": "missing_values", "value": int(cast(int, data.isna().sum().sum()))},
         ]
     )
 
@@ -110,7 +109,7 @@ def class_counts(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def feature_value_counts(data: pd.DataFrame) -> pd.DataFrame:
-    tables = []
+    tables: list[pd.DataFrame] = []
     for column in FEATURE_COLUMNS + [TARGET_COLUMN]:
         values = sorted(ALLOWED_VALUES[column])
         counts = data[column].value_counts().reindex(values, fill_value=0)

@@ -20,7 +20,7 @@ dependencies = [
 report = ["typst"]
 
 [dependency-groups]
-dev = ["ruff"]
+dev = ["pandas-stubs", "ruff", "scipy-stubs"]
 
 [tool.ruff]
 line-length = 100
